@@ -13,12 +13,13 @@ A personal budget app for tracking bills (rent, credit cards, streaming, utiliti
 
 ## Download and run (easiest)
 
-1. Install **Node.js 22.13 or newer** (LTS) from https://nodejs.org.
-2. Download `budget-x.y.z.zip` from the [Releases page](https://github.com/yelrambob/Budget/releases) and unzip it.
-3. Windows: double-click **Start Budget (Windows).bat**. Mac/Linux: run `./start-mac-linux.sh`.
-4. Your browser opens at http://localhost:3000. Your data is saved in the `data` folder inside the unzipped folder.
+**Windows:** download **Budget-windows.zip** from the [Releases page](https://github.com/yelrambob/Budget/releases), unzip it, and double-click **Budget.exe**. Nothing else needs to be installed.
+- Your browser opens on the app (http://localhost:8642). Double-clicking it again while it's running just reopens the tab.
+- Your data is kept in the `Budget` folder in your user folder (`C:\Users\<you>\Budget\budget.db`), so it carries over when you download a newer version.
+- The first time, Windows may say it "protected your PC". Click **More info → Run anyway**.
+- To stop it, end **Budget** in Task Manager, or just restart your computer.
 
-To upgrade, unzip the new release and copy your `data` folder into it.
+**Mac / Linux:** download `budget-x.y.z.zip`, unzip it, and run `./start-mac-linux.sh`. This version needs [Node.js](https://nodejs.org) 22.13 or newer. Its data is saved in the `data` folder next to the script.
 
 ## Run from source (for development)
 
@@ -66,7 +67,9 @@ All your data is the single file `data/budget.db`. Back it up by copying that fi
 
 ## Making a release
 
-Bump `version` in `package.json` and push. The *Release* GitHub Action builds `budget-<version>.zip` and publishes it. To build the zip locally, run `./scripts/package-release.sh`.
+Bump `version` in `package.json` and push. The *Release* GitHub Action builds `Budget.exe` on Windows, test-launches it, and publishes `Budget-windows.zip` along with the portable `budget-<version>.zip`.
+
+To build locally: `npm run exe` builds the single-file app for your OS in `dist/`, and `./scripts/package-release.sh` builds the portable zip.
 
 ## Tech
 
