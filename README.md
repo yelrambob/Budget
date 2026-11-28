@@ -11,7 +11,16 @@ A personal budget app for tracking bills (rent, credit cards, streaming, utiliti
 - **Categories**: 12 defaults. Add, rename, recolor or delete them.
 - **Works on phones**: open it in the browser and use "Add to Home Screen" so it behaves like an app. Dark mode follows your device.
 
-## Try it on your computer
+## Download and run (easiest)
+
+1. Install **Node.js 22.13 or newer** (LTS) from https://nodejs.org.
+2. Download `budget-x.y.z.zip` from the [Releases page](https://github.com/yelrambob/Budget/releases) and unzip it.
+3. Windows: double-click **Start Budget (Windows).bat**. Mac/Linux: run `./start-mac-linux.sh`.
+4. Your browser opens at http://localhost:3000. Your data is saved in the `data` folder inside the unzipped folder.
+
+To upgrade, unzip the new release and copy your `data` folder into it.
+
+## Run from source (for development)
 
 You need **Node.js 22.13 or newer** (https://nodejs.org, the LTS download).
 
@@ -54,6 +63,10 @@ Nothing is exposed to the public internet. Only your own devices can reach it.
 ### Backups
 
 All your data is the single file `data/budget.db`. Back it up by copying that file somewhere safe, for example as a nightly cron job.
+
+## Making a release
+
+Bump `version` in `package.json` and push. The *Release* GitHub Action builds `budget-<version>.zip` and publishes it. To build the zip locally, run `./scripts/package-release.sh`.
 
 ## Tech
 

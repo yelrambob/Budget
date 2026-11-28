@@ -1,0 +1,49 @@
+name: Release
+
+# Builds the ready-to-run zip and publishes it as a GitHub Release named after
+# the version in package.json. Pushing again with the same version updates that
+# release's zip; bump "version" in package.json to cut a new release.
+on:
+  push:
+    branches: [main, 'claude/**']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+      - run: npm run check
+
+      - name: Build package
+        id: pkg
+        run: |
+          VERSION=$(node -p "require('./package.json').version")
+          ./scripts/package-release.sh "$VERSION"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.pkg.outputs.version }}
+        run: |
+          TAG="v$VERSION"
+          ZIP="dist/budget-$VERSION.zip"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$ZIP" --clobber
+          else
+            gh release create "$TAG" "$ZIP" \
+              --target "$GITHUB_SHA" \
+              --title "Budget $VERSION" \
+              --notes "Download **budget-$VERSION.zip** below, unzip it, and follow README.txt inside. Needs Node.js 22.13+ from nodejs.org."
+          fi
