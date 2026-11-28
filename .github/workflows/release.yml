@@ -1,0 +1,93 @@
+name: Release
+
+# Builds the double-click Budget app and publishes it as a GitHub Release named after
+# the version in package.json (v0.2.0, ...). Pushing again with the same version
+# replaces that release's files; bump "version" in package.json for a new release.
+#   - Budget-windows.zip   Budget.exe: double-click, no install needed
+#   - budget-<version>.zip portable version for Mac/Linux (needs Node.js 22.13+)
+on:
+  push:
+    branches: [main, 'claude/**']
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.rel.outputs.tag }}
+      version: ${{ steps.rel.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: rel
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VERSION=$(node -p "require('./package.json').version")
+          TAG="v$VERSION"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          if ! gh release view "$TAG" >/dev/null 2>&1; then
+            gh release create "$TAG" --target "$GITHUB_SHA" --title "Budget $VERSION" --notes-file - <<NOTES
+          ### Windows
+          Download **Budget-windows.zip**, unzip it, and double-click **Budget.exe**. Nothing else to install.
+          Your browser opens on the app; your data is kept in the Budget folder in your user folder.
+          (Windows may say it "protected your PC" the first time: click **More info → Run anyway**.)
+
+          ### Mac / Linux
+          Download **budget-$VERSION.zip**, unzip it, and follow README.txt (needs Node.js 22.13+ from nodejs.org).
+          NOTES
+          fi
+
+  windows:
+    needs: release
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run check
+      - run: npm run exe
+
+      - name: Smoke test
+        shell: pwsh
+        run: |
+          $p = Start-Process dist\Budget.exe -ArgumentList '--no-browser' -PassThru
+          $ok = $false
+          foreach ($i in 1..30) {
+            Start-Sleep -Seconds 1
+            try { $r = Invoke-RestMethod http://127.0.0.1:8642/api/status; if ($r.app -eq 'budget') { $ok = $true; break } } catch {}
+          }
+          Get-Content "$env:USERPROFILE\Budget\budget.log" -ErrorAction SilentlyContinue
+          Stop-Process -Id $p.Id -Force
+          if (-not $ok) { throw 'Budget.exe did not start' }
+          Write-Host 'Budget.exe started and answered.'
+
+      - name: Upload
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          Compress-Archive -Path dist\Budget.exe -DestinationPath Budget-windows.zip
+          gh release upload "${{ needs.release.outputs.tag }}" Budget-windows.zip --clobber
+
+  portable:
+    needs: release
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: ./scripts/package-release.sh "${{ needs.release.outputs.version }}"
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "${{ needs.release.outputs.tag }}" "dist/budget-${{ needs.release.outputs.version }}.zip" --clobber

@@ -11,7 +11,17 @@ A personal budget app for tracking bills (rent, credit cards, streaming, utiliti
 - **Categories**: 12 defaults. Add, rename, recolor or delete them.
 - **Works on phones**: open it in the browser and use "Add to Home Screen" so it behaves like an app. Dark mode follows your device.
 
-## Try it on your computer
+## Download and run (easiest)
+
+**Windows:** download **Budget-windows.zip** from the [Releases page](https://github.com/yelrambob/Budget/releases), unzip it, and double-click **Budget.exe**. Nothing else needs to be installed.
+- Your browser opens on the app (http://localhost:8642). Double-clicking it again while it's running just reopens the tab.
+- Your data is kept in the `Budget` folder in your user folder (`C:\Users\<you>\Budget\budget.db`), so it carries over when you download a newer version.
+- The first time, Windows may say it "protected your PC". Click **More info → Run anyway**.
+- To stop it, end **Budget** in Task Manager, or just restart your computer.
+
+**Mac / Linux:** download `budget-x.y.z.zip`, unzip it, and run `./start-mac-linux.sh`. This version needs [Node.js](https://nodejs.org) 22.13 or newer. Its data is saved in the `data` folder next to the script.
+
+## Run from source (for development)
 
 You need **Node.js 22.13 or newer** (https://nodejs.org, the LTS download).
 
@@ -54,6 +64,12 @@ Nothing is exposed to the public internet. Only your own devices can reach it.
 ### Backups
 
 All your data is the single file `data/budget.db`. Back it up by copying that file somewhere safe, for example as a nightly cron job.
+
+## Making a release
+
+Bump `version` in `package.json` and push. The *Release* GitHub Action builds `Budget.exe` on Windows, test-launches it, and publishes `Budget-windows.zip` along with the portable `budget-<version>.zip`.
+
+To build locally: `npm run exe` builds the single-file app for your OS in `dist/`, and `./scripts/package-release.sh` builds the portable zip.
 
 ## Tech
 
