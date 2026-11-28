@@ -1,0 +1,52 @@
+import { parseMoney } from '$lib/money';
+import { FREQUENCIES } from '$lib/schedule';
+import type { BillInput } from './repo';
+import type { Income } from '$lib/types';
+
+type Result<T> = { ok: true; value: T } | { ok: false; error: string };
+
+const str = (f: FormData, k: string) => String(f.get(k) ?? '').trim();
+const isDate = (s: string) => /^\d{4}-\d{2}-\d{2}$/.test(s) && !isNaN(Date.parse(s));
+
+export function parseBill(f: FormData): Result<BillInput> {
+	const name = str(f, 'name');
+	const amount = parseMoney(str(f, 'amount'));
+	const frequency = str(f, 'frequency');
+	const start_date = str(f, 'start_date');
+	const categoryRaw = str(f, 'category_id');
+	const kind = str(f, 'kind') === 'variable' ? 'variable' : 'fixed';
+
+	if (!name) return { ok: false, error: 'Give the bill a name.' };
+	if (amount === null) return { ok: false, error: 'Enter an amount like 45.99.' };
+	if (!(frequency in FREQUENCIES)) return { ok: false, error: 'Pick how often it repeats.' };
+	if (!isDate(start_date)) return { ok: false, error: 'Pick the (next) due date.' };
+
+	return {
+		ok: true,
+		value: {
+			name,
+			amount_cents: amount,
+			category_id: categoryRaw ? Number(categoryRaw) : null,
+			frequency,
+			start_date,
+			kind,
+			autopay: f.get('autopay') ? 1 : 0,
+			notes: str(f, 'notes'),
+			active: f.has('active') ? (f.get('active') ? 1 : 0) : 1
+		}
+	};
+}
+
+export function parseIncome(f: FormData): Result<Omit<Income, 'id'>> {
+	const name = str(f, 'name');
+	const amount = parseMoney(str(f, 'amount'));
+	const frequency = str(f, 'frequency');
+	const start_date = str(f, 'start_date');
+
+	if (!name) return { ok: false, error: 'Give the income a name, e.g. "Paycheck".' };
+	if (amount === null) return { ok: false, error: 'Enter an amount like 2500.00.' };
+	if (!(frequency in FREQUENCIES)) return { ok: false, error: 'Pick how often you get paid.' };
+	if (!isDate(start_date)) return { ok: false, error: 'Pick a pay date.' };
+
+	return { ok: true, value: { name, amount_cents: amount, frequency, start_date, active: 1 } };
+}
