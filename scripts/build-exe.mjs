@@ -69,7 +69,8 @@ fs.chmodSync(exe, 0o755);
 if (isMac) execFileSync('codesign', ['--remove-signature', exe], { stdio: 'inherit' });
 
 if (isWin) {
-	const { rcedit } = require('rcedit');
+	const rceditModule = require('rcedit');
+	const rcedit = rceditModule.rcedit ?? rceditModule;
 	await rcedit(exe, {
 		icon: path.join(root, 'desktop', 'icon.ico'),
 		'file-version': pkg.version,
