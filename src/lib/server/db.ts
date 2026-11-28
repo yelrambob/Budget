@@ -1,0 +1,72 @@
+import { DatabaseSync } from 'node:sqlite';
+import { mkdirSync } from 'node:fs';
+import { join } from 'node:path';
+
+const dataDir = process.env.DATA_DIR ?? 'data';
+mkdirSync(dataDir, { recursive: true });
+
+export const db = new DatabaseSync(join(dataDir, 'budget.db'));
+db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;');
+
+db.exec(`
+CREATE TABLE IF NOT EXISTS categories (
+	id INTEGER PRIMARY KEY,
+	name TEXT NOT NULL UNIQUE,
+	icon TEXT NOT NULL DEFAULT '📦',
+	color TEXT NOT NULL DEFAULT '#64748b',
+	sort INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE TABLE IF NOT EXISTS bills (
+	id INTEGER PRIMARY KEY,
+	name TEXT NOT NULL,
+	amount_cents INTEGER NOT NULL,
+	category_id INTEGER REFERENCES categories(id) ON DELETE SET NULL,
+	frequency TEXT NOT NULL DEFAULT 'monthly',
+	start_date TEXT NOT NULL,
+	kind TEXT NOT NULL DEFAULT 'fixed',
+	autopay INTEGER NOT NULL DEFAULT 0,
+	notes TEXT NOT NULL DEFAULT '',
+	active INTEGER NOT NULL DEFAULT 1,
+	created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS payments (
+	id INTEGER PRIMARY KEY,
+	bill_id INTEGER NOT NULL REFERENCES bills(id) ON DELETE CASCADE,
+	due_date TEXT NOT NULL,
+	amount_cents INTEGER NOT NULL,
+	paid_at TEXT NOT NULL DEFAULT (datetime('now')),
+	UNIQUE (bill_id, due_date)
+);
+
+CREATE TABLE IF NOT EXISTS income (
+	id INTEGER PRIMARY KEY,
+	name TEXT NOT NULL,
+	amount_cents INTEGER NOT NULL,
+	frequency TEXT NOT NULL DEFAULT 'monthly',
+	start_date TEXT NOT NULL,
+	active INTEGER NOT NULL DEFAULT 1
+);
+`);
+
+const DEFAULT_CATEGORIES: [string, string, string][] = [
+	['Housing', '🏠', '#0f766e'],
+	['Utilities & Bills', '💡', '#ca8a04'],
+	['Credit Cards & Debt', '💳', '#dc2626'],
+	['Subscriptions & Streaming', '📺', '#7c3aed'],
+	['Transportation', '🚗', '#2563eb'],
+	['Food', '🛒', '#16a34a'],
+	['Health', '🩺', '#db2777'],
+	['Insurance', '🛡️', '#0891b2'],
+	['Family & Personal', '👨‍👩‍👧', '#ea580c'],
+	['Lifestyle & Entertainment', '🎉', '#9333ea'],
+	['Savings & Goals', '💰', '#059669'],
+	['Miscellaneous', '📦', '#64748b']
+];
+
+const count = db.prepare('SELECT COUNT(*) AS n FROM categories').get() as { n: number };
+if (count.n === 0) {
+	const insert = db.prepare('INSERT INTO categories (name, icon, color, sort) VALUES (?, ?, ?, ?)');
+	DEFAULT_CATEGORIES.forEach(([name, icon, color], i) => insert.run(name, icon, color, i));
+}
