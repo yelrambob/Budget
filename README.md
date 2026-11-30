@@ -67,7 +67,7 @@ All your data is the single file `data/budget.db`. Back it up by copying that fi
 
 ## Making a release
 
-Bump `version` in `package.json` and push. The *Release* GitHub Action builds `Budget.exe` on Windows, test-launches it, and publishes `Budget-windows.zip` along with the portable `budget-<version>.zip`.
+On GitHub, go to **Releases → Draft a new release**, create a new tag such as `v0.3.0`, and click **Publish**. The *Release* GitHub Action builds `Budget.exe` on Windows with that version, test-launches it, and a few minutes later attaches `Budget-windows.zip` and the portable `budget-<version>.zip` to your release. Pushing a `v*` tag does the same thing.
 
 To build locally: `npm run exe` builds the single-file app for your OS in `dist/`, and `./scripts/package-release.sh` builds the portable zip.
 
