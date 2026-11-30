@@ -7,11 +7,17 @@ name: Release
 # To make a release: on GitHub, Releases -> "Draft a new release" -> create a new tag
 # like v0.3.0 -> Publish. The app is built with that version and attached to that
 # release a few minutes later. (Pushing a v* tag does the same.)
-# Actions tab -> Release -> "Run workflow" builds the version in package.json instead.
+# Or: Actions tab -> Release -> "Run workflow" makes a NEW release from main: type a
+# version like 0.3.0, or leave it blank to use the next number (v0.2.4 after v0.2.3).
 on:
   push:
     tags: ['v*']
   workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version, e.g. 0.3.0 (leave blank for the next number)'
+        required: false
+        default: ''
 
 permissions:
   contents: write
@@ -27,13 +33,25 @@ jobs:
       - id: rel
         env:
           GH_TOKEN: ${{ github.token }}
+          INPUT_VERSION: ${{ inputs.version }}
         run: |
           if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
             TAG="$GITHUB_REF_NAME"            # the release you created, e.g. v0.3.0
             VERSION="${TAG#v}"
-          else
-            VERSION=$(node -p "require('./package.json').version")
+          elif [[ -n "$INPUT_VERSION" ]]; then
+            VERSION="${INPUT_VERSION#v}"
             TAG="v$VERSION"
+          else
+            # Next patch number after the highest existing vX.Y.Z release
+            LAST=$(gh release list --limit 100 --json tagName --jq '.[].tagName' 2>/dev/null \
+              || gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '.[].tag_name')
+            LAST=$(echo "$LAST" | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -1)
+            if [[ -z "$LAST" ]]; then VERSION=$(node -p "require('./package.json').version")
+            else IFS=. read -r MA MI PA <<< "${LAST#v}"; VERSION="$MA.$MI.$((PA + 1))"; fi
+            TAG="v$VERSION"
+          fi
+          if ! [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Version must look like 1.2.3 (got '$VERSION')"; exit 1
           fi
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
