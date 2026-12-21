@@ -10,6 +10,7 @@ if errorlevel 1 (
   exit /b 1
 )
 if "%PORT%"=="" set PORT=3000
+set BUDGET_QUIT=1
 echo Budget is running at http://localhost:%PORT%
 echo Keep this window open while you use it. Close it to stop.
 start "" http://localhost:%PORT%

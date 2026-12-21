@@ -135,6 +135,8 @@ if (!hasColumn('bills', 'balance_cents')) db.exec('ALTER TABLE bills ADD COLUMN 
 if (!hasColumn('bills', 'apr_bp')) db.exec('ALTER TABLE bills ADD COLUMN apr_bp INTEGER');
 if (!hasColumn('bills', 'balance_updated')) db.exec('ALTER TABLE bills ADD COLUMN balance_updated TEXT');
 // How much of each payment was taken off the bill's balance, so un-marking it can put it back.
+// Your own name for a linked bank account; empty = use the bank's name.
+if (!hasColumn('bank_accounts', 'nickname')) db.exec("ALTER TABLE bank_accounts ADD COLUMN nickname TEXT NOT NULL DEFAULT ''");
 if (!hasColumn('payments', 'balance_applied')) db.exec('ALTER TABLE payments ADD COLUMN balance_applied INTEGER NOT NULL DEFAULT 0');
 
 const DEFAULT_CATEGORIES: [string, string, string][] = [

@@ -2,7 +2,19 @@
 	import '../app.css';
 	import { page } from '$app/state';
 
-	let { children } = $props();
+	let { children, data } = $props();
+	let stopped = $state(false);
+
+	async function quit() {
+		if (!confirm('Quit Budget? Everything is already saved. Double-click Budget to start it again.')) return;
+		try {
+			const res = await fetch('/api/quit', { method: 'POST', headers: { 'content-type': 'application/json' } });
+			if (!res.ok) throw new Error();
+			stopped = true;
+		} catch {
+			alert("Couldn't quit Budget. You can end it in Task Manager instead.");
+		}
+	}
 
 	const links = [
 		{ href: '/', label: 'Month', icon: '📅' },
@@ -25,11 +37,22 @@
 				<a href={l.href} class:active={isActive(l.href)}>{l.label}</a>
 			{/each}
 		</nav>
+		{#if data.canQuit && !stopped}
+			<button class="quit" onclick={quit} title="Stop Budget">⏻ Quit</button>
+		{/if}
 	</div>
 </header>
 
 <main>
-	{@render children()}
+	{#if stopped}
+		<div class="stopped">
+			<h1>Budget has stopped</h1>
+			<p>Everything is saved. You can close this tab.</p>
+			<p class="muted">To use it again, double-click Budget.</p>
+		</div>
+	{:else}
+		{@render children()}
+	{/if}
 </main>
 
 <nav class="bottom">
@@ -67,6 +90,29 @@
 		text-decoration: none;
 	}
 
+	.quit {
+		margin-left: auto;
+		font: inherit;
+		font-size: 0.85rem;
+		font-weight: 600;
+		color: var(--muted);
+		background: none;
+		border: 1px solid var(--border);
+		border-radius: 8px;
+		padding: 0.3rem 0.7rem;
+		cursor: pointer;
+	}
+
+	.quit:hover {
+		color: var(--bad);
+		border-color: var(--bad);
+	}
+
+	.stopped {
+		text-align: center;
+		padding: 4rem 1rem;
+	}
+
 	nav.top {
 		display: flex;
 		gap: 0.25rem;
@@ -99,7 +145,30 @@
 	}
 
 	@media (max-width: 640px) {
-		nav.top {
+		.quit {
+		margin-left: auto;
+		font: inherit;
+		font-size: 0.85rem;
+		font-weight: 600;
+		color: var(--muted);
+		background: none;
+		border: 1px solid var(--border);
+		border-radius: 8px;
+		padding: 0.3rem 0.7rem;
+		cursor: pointer;
+	}
+
+	.quit:hover {
+		color: var(--bad);
+		border-color: var(--bad);
+	}
+
+	.stopped {
+		text-align: center;
+		padding: 4rem 1rem;
+	}
+
+	nav.top {
 			display: none;
 		}
 

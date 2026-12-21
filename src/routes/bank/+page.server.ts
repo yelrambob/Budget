@@ -9,6 +9,7 @@ import {
 	listOther,
 	listReview,
 	setAccountRole,
+	setNickname,
 	sync,
 	undo,
 	unlink
@@ -63,6 +64,10 @@ export const actions: Actions = {
 		const f = await request.formData();
 		const [role, billId] = String(f.get('use') ?? 'cash').split(':');
 		setAccountRole(String(f.get('id')), role, billId ? Number(billId) : null);
+	},
+	rename: async ({ request }) => {
+		const f = await request.formData();
+		setNickname(String(f.get('id')), String(f.get('nickname') ?? ''));
 	},
 	assign: async ({ request }) => {
 		const f = await request.formData();
