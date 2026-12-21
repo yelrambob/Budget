@@ -9,6 +9,10 @@ export const FREQUENCIES = {
 
 export type Frequency = keyof typeof FREQUENCIES;
 
+/** Income can also have no set schedule: you log each payment as it arrives. */
+export const INCOME_FREQUENCIES = { ...FREQUENCIES, irregular: 'No set schedule' } as const;
+export type IncomeFrequency = keyof typeof INCOME_FREQUENCIES;
+
 export interface Recurring {
 	frequency: string;
 	start_date: string; // YYYY-MM-DD, the first due date

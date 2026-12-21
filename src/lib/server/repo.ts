@@ -1,8 +1,8 @@
 import { db } from './db';
 import { occurrencesInMonth } from '$lib/schedule';
 
-import type { Bill, Category, Income, DueItem } from '$lib/types';
-export type { Bill, Category, Income, DueItem };
+import type { Bill, Category, Income, DueItem, Receipt, ExpectedIncome, ExtraReceipt } from '$lib/types';
+export type { Bill, Category, Income, DueItem, Receipt, ExpectedIncome, ExtraReceipt };
 
 // node:sqlite returns rows with a null prototype; spread them into plain objects so
 // SvelteKit can serialize them to the browser.
@@ -69,28 +69,88 @@ export const markUnpaid = (billId: number, dueDate: string) =>
 export const listIncome = () =>
 	plain<Income>(db.prepare('SELECT * FROM income ORDER BY active DESC, name COLLATE NOCASE').all());
 
+export const getIncome = (id: number) => one<Income>(db.prepare('SELECT * FROM income WHERE id = ?').get(id));
+
 export function createIncome(i: Omit<Income, 'id'>) {
-	db.prepare('INSERT INTO income (name, amount_cents, frequency, start_date, active) VALUES (?, ?, ?, ?, ?)').run(
+	db.prepare('INSERT INTO income (name, amount_cents, frequency, start_date, kind, active) VALUES (?, ?, ?, ?, ?, ?)').run(
 		i.name,
 		i.amount_cents,
 		i.frequency,
 		i.start_date,
+		i.kind,
 		i.active
 	);
 }
 
 export function updateIncome(id: number, i: Omit<Income, 'id'>) {
-	db.prepare('UPDATE income SET name = ?, amount_cents = ?, frequency = ?, start_date = ?, active = ? WHERE id = ?').run(
-		i.name,
-		i.amount_cents,
-		i.frequency,
-		i.start_date,
-		i.active,
-		id
-	);
+	db.prepare(
+		'UPDATE income SET name = ?, amount_cents = ?, frequency = ?, start_date = ?, kind = ?, active = ? WHERE id = ?'
+	).run(i.name, i.amount_cents, i.frequency, i.start_date, i.kind, i.active, id);
 }
 
 export const deleteIncome = (id: number) => db.prepare('DELETE FROM income WHERE id = ?').run(id);
+
+/**
+ * Average of what actually came in per payment, over each source's last 6 receipts.
+ * For variable income this is a better guide than the estimate.
+ */
+export function recentAverages() {
+	const rows = plain<{ income_id: number; avg: number; n: number }>(
+		db
+			.prepare(
+				`SELECT income_id, ROUND(AVG(amount_cents)) AS avg, COUNT(*) AS n FROM (
+				   SELECT income_id, amount_cents,
+				          ROW_NUMBER() OVER (PARTITION BY income_id ORDER BY received_date DESC, id DESC) AS rn
+				   FROM receipts WHERE income_id IS NOT NULL
+				 ) WHERE rn <= 6 GROUP BY income_id`
+			)
+			.all()
+	);
+	return Object.fromEntries(rows.map((r) => [r.income_id, { avg_cents: r.avg, count: r.n }])) as Record<
+		number,
+		{ avg_cents: number; count: number }
+	>;
+}
+
+/** Total actually received in each of the last `n` full months before (y, m), oldest first. */
+export function receivedByMonth(y: number, m: number, n: number) {
+	const out: { month: string; total: number }[] = [];
+	for (let k = n; k >= 1; k--) {
+		const d = new Date(y, m - 1 - k, 1);
+		const month = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+		const row = db
+			.prepare('SELECT COALESCE(SUM(amount_cents), 0) AS t FROM receipts WHERE received_date LIKE ?')
+			.get(`${month}-%`) as { t: number };
+		out.push({ month, total: row.t });
+	}
+	return out;
+}
+
+// ---------- money received ----------
+/** Mark a scheduled income date as received, with what actually came in. */
+export function markReceived(incomeId: number, expectedDate: string, receivedDate: string, amountCents: number) {
+	db.prepare(
+		`INSERT INTO receipts (income_id, expected_date, received_date, amount_cents) VALUES (?, ?, ?, ?)
+		 ON CONFLICT (income_id, expected_date) WHERE expected_date IS NOT NULL
+		 DO UPDATE SET amount_cents = excluded.amount_cents, received_date = excluded.received_date`
+	).run(incomeId, expectedDate, receivedDate, amountCents);
+}
+
+export const markNotReceived = (incomeId: number, expectedDate: string) =>
+	db.prepare('DELETE FROM receipts WHERE income_id = ? AND expected_date = ?').run(incomeId, expectedDate);
+
+/** Money that came in off-schedule: a bonus, a side job, a late or partial payment. */
+export function addExtraReceipt(incomeId: number | null, receivedDate: string, amountCents: number, note: string) {
+	db.prepare('INSERT INTO receipts (income_id, expected_date, received_date, amount_cents, note) VALUES (?, NULL, ?, ?, ?)').run(
+		incomeId,
+		receivedDate,
+		amountCents,
+		note
+	);
+}
+
+export const deleteExtraReceipt = (id: number) =>
+	db.prepare('DELETE FROM receipts WHERE id = ? AND expected_date IS NULL').run(id);
 
 // ---------- month view ----------
 export function monthOverview(y: number, m: number) {
@@ -118,11 +178,34 @@ export function monthOverview(y: number, m: number) {
 	}
 	due.sort((a, b) => a.due_date.localeCompare(b.due_date) || a.bill.name.localeCompare(b.bill.name));
 
-	const incomeItems = listIncome()
+	// Income: each scheduled date, and whether (and how much) it came in.
+	const receivedForMonth = plain<Receipt>(
+		db.prepare('SELECT * FROM receipts WHERE expected_date LIKE ?').all(`${prefix}-%`)
+	);
+	const receivedMap = new Map(receivedForMonth.map((r) => [`${r.income_id}|${r.expected_date}`, r]));
+	const incomeItems: ExpectedIncome[] = listIncome()
 		.filter((i) => i.active)
-		.flatMap((i) => occurrencesInMonth(i, y, m).map((date) => ({ income: i, date })));
+		.flatMap((i) =>
+			occurrencesInMonth(i, y, m).map((date) => ({ income: i, date, received: receivedMap.get(`${i.id}|${date}`) ?? null }))
+		)
+		.sort((a, b) => a.date.localeCompare(b.date) || a.income.name.localeCompare(b.income.name));
 
-	const incomeTotal = incomeItems.reduce((s, i) => s + i.income.amount_cents, 0);
+	const extras = plain<ExtraReceipt>(
+		db
+			.prepare(
+				`SELECT r.*, i.name AS income_name FROM receipts r LEFT JOIN income i ON i.id = r.income_id
+				 WHERE r.expected_date IS NULL AND r.received_date LIKE ? ORDER BY r.received_date, r.id`
+			)
+			.all(`${prefix}-%`)
+	);
+
+	const extrasTotal = extras.reduce((s, r) => s + r.amount_cents, 0);
+	const scheduledReceived = incomeItems.reduce((s, i) => s + (i.received?.amount_cents ?? 0), 0);
+	const pendingIncome = incomeItems.reduce((s, i) => s + (i.received ? 0 : i.income.amount_cents), 0);
+	const receivedTotal = scheduledReceived + extrasTotal;
+	// Expected income: what came in, plus the estimate for dates that haven't come in yet.
+	const incomeTotal = receivedTotal + pendingIncome;
+
 	// A paid bill counts at what was actually paid; an unpaid one at its expected amount.
 	const billsTotal = due.reduce((s, d) => s + (d.paid?.amount_cents ?? d.bill.amount_cents), 0);
 	const paidTotal = due.reduce((s, d) => s + (d.paid?.amount_cents ?? 0), 0);
@@ -138,8 +221,13 @@ export function monthOverview(y: number, m: number) {
 	return {
 		due,
 		incomeItems,
+		extras,
 		totals: {
 			income: incomeTotal,
+			received: receivedTotal,
+			pendingIncome,
+			// What's left if nothing else comes in: received so far minus all of this month's bills.
+			leftoverReceived: receivedTotal - billsTotal,
 			bills: billsTotal,
 			paid: paidTotal,
 			remaining: billsTotal - paidTotal,

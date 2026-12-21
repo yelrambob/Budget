@@ -27,5 +27,19 @@ export const PRESETS: { name: string; category: string; kind?: 'fixed' | 'variab
 	{ name: 'Gym', category: 'Health' },
 	{ name: 'Life Insurance', category: 'Insurance' },
 	{ name: 'Childcare', category: 'Family & Personal' },
+	{ name: 'Child Support', category: 'Family & Personal' },
+	{ name: 'Alimony', category: 'Family & Personal' },
 	{ name: 'Savings Transfer', category: 'Savings & Goals' }
+];
+
+/** Common income sources offered as one-tap presets when adding income. */
+export const INCOME_PRESETS: { name: string; kind: 'fixed' | 'variable'; frequency: string }[] = [
+	{ name: 'Paycheck', kind: 'variable', frequency: 'biweekly' },
+	{ name: 'Child Support', kind: 'fixed', frequency: 'monthly' },
+	{ name: 'Alimony', kind: 'fixed', frequency: 'monthly' },
+	{ name: 'Commission / Tips', kind: 'variable', frequency: 'irregular' },
+	{ name: 'Side Job', kind: 'variable', frequency: 'irregular' },
+	{ name: 'Self-Employment', kind: 'variable', frequency: 'irregular' },
+	{ name: 'Benefits', kind: 'fixed', frequency: 'monthly' },
+	{ name: 'Tax Refund', kind: 'variable', frequency: 'once' }
 ];

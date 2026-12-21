@@ -25,7 +25,29 @@ export interface Income {
 	amount_cents: number;
 	frequency: string;
 	start_date: string;
+	kind: 'fixed' | 'variable';
 	active: number;
+}
+
+export interface Receipt {
+	id: number;
+	income_id: number | null;
+	expected_date: string | null;
+	received_date: string;
+	amount_cents: number;
+	note: string;
+}
+
+/** A scheduled income date in the month, and what actually came in for it. */
+export interface ExpectedIncome {
+	income: Income;
+	date: string;
+	received: Receipt | null;
+}
+
+/** Money received that wasn't tied to a scheduled date. */
+export interface ExtraReceipt extends Receipt {
+	income_name: string | null;
 }
 
 export interface DueItem {
