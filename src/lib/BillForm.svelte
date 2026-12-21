@@ -24,6 +24,10 @@
 	let autopay = $state(!!init?.autopay);
 	let notes = $state(init?.notes ?? '');
 	let active = $state(init ? !!init.active : true);
+	let tracksBalance = $state(init ? init.balance_cents !== null : false);
+	let balance = $state(init?.balance_cents != null ? centsToInput(init.balance_cents) : '');
+	let apr = $state(init?.apr_bp != null ? String(init.apr_bp / 100) : '');
+	const isDebtCategory = (id: number | null) => categories.find((c) => c.id === id)?.name === 'Credit Cards & Debt';
 
 	let presetFilter = $state<number | null>(null);
 	const catByName = $derived(new Map(categories.map((c) => [c.name, c])));
@@ -37,6 +41,7 @@
 	function applyPreset(p: (typeof PRESETS)[number]) {
 		name = p.name;
 		categoryId = catByName.get(p.category)?.id ?? null;
+		tracksBalance = isDebtCategory(categoryId);
 		kind = p.kind ?? 'fixed';
 		frequency = p.frequency ?? 'monthly';
 		document.getElementById('amount')?.focus();
@@ -44,6 +49,7 @@
 
 	function pickCategory(id: number) {
 		categoryId = id;
+		if (!bill) tracksBalance = isDebtCategory(id);
 		if (!bill) presetFilter = id;
 	}
 </script>
@@ -101,7 +107,7 @@
 				<input name="name" bind:value={name} placeholder="e.g. Netflix" required autocomplete="off" />
 			</label>
 			<label>
-				Amount ($)
+				{tracksBalance ? 'Minimum payment ($)' : 'Amount ($)'}
 				<input id="amount" name="amount" bind:value={amount} inputmode="decimal" placeholder="0.00" required />
 			</label>
 			<label>
@@ -128,6 +134,28 @@
 				Amount changes (estimate)
 			</label>
 		</div>
+
+		<label class="check">
+			<input type="checkbox" name="tracks_balance" bind:checked={tracksBalance} /> Track the balance I owe (credit card, loan)
+		</label>
+		{#if tracksBalance}
+			<div class="grid-2 balance-box">
+				<label>
+					Balance owed ($)
+					<input name="balance" bind:value={balance} inputmode="decimal" placeholder="0.00" required />
+					{#if bill?.balance_updated}
+						<span class="hint-line">Last entered {bill.balance_updated}; payments you mark come off it.</span>
+					{:else}
+						<span class="hint-line">From your latest statement or app. Payments you mark come off it.</span>
+					{/if}
+				</label>
+				<label>
+					Interest rate (APR %)
+					<input name="apr" bind:value={apr} inputmode="decimal" placeholder="e.g. 24.99 (optional)" />
+					<span class="hint-line">Used to estimate when it'll be paid off.</span>
+				</label>
+			</div>
+		{/if}
 
 		<label class="check"><input type="checkbox" name="autopay" bind:checked={autopay} /> Autopay is set up</label>
 		{#if bill}
@@ -215,6 +243,18 @@
 	.preset.on {
 		border-color: var(--accent);
 		color: var(--accent);
+	}
+
+	.balance-box {
+		padding: 0.75rem;
+		border-radius: 10px;
+		background: var(--surface-2);
+	}
+
+	.hint-line {
+		font-size: 0.78rem;
+		color: var(--muted);
+		font-weight: normal;
 	}
 
 	.segmented {

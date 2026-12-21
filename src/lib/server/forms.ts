@@ -21,6 +21,15 @@ export function parseBill(f: FormData): Result<BillInput> {
 	if (!(frequency in FREQUENCIES)) return { ok: false, error: 'Pick how often it repeats.' };
 	if (!isDate(start_date)) return { ok: false, error: 'Pick the (next) due date.' };
 
+	// Balance tracking (credit cards, loans): optional.
+	const tracks = !!f.get('tracks_balance');
+	const balance = tracks ? parseMoney(str(f, 'balance')) : null;
+	if (tracks && balance === null) return { ok: false, error: 'Enter what you owe, like 3250.00.' };
+	const aprRaw = tracks ? str(f, 'apr').replace('%', '') : '';
+	const apr = aprRaw ? Number(aprRaw) : null;
+	if (apr !== null && (!isFinite(apr) || apr < 0 || apr > 100))
+		return { ok: false, error: 'Enter the interest rate as a percent, like 24.99, or leave it blank.' };
+
 	return {
 		ok: true,
 		value: {
@@ -32,7 +41,9 @@ export function parseBill(f: FormData): Result<BillInput> {
 			kind,
 			autopay: f.get('autopay') ? 1 : 0,
 			notes: str(f, 'notes'),
-			active: f.has('active') ? (f.get('active') ? 1 : 0) : 1
+			active: f.has('active') ? (f.get('active') ? 1 : 0) : 1,
+			balance_cents: balance,
+			apr_bp: apr === null ? null : Math.round(apr * 100)
 		}
 	};
 }

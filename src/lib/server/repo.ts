@@ -1,5 +1,5 @@
-import { db } from './db';
-import { occurrencesInMonth } from '$lib/schedule';
+import { db, transaction } from './db';
+import { occurrencesInMonth, todayISO } from '$lib/schedule';
 
 import type { Bill, Category, Income, DueItem, Receipt, ExpectedIncome, ExtraReceipt } from '$lib/types';
 export type { Bill, Category, Income, DueItem, Receipt, ExpectedIncome, ExtraReceipt };
@@ -36,34 +36,96 @@ export const listBills = () =>
 
 export const getBill = (id: number) => one<Bill>(db.prepare('SELECT * FROM bills WHERE id = ?').get(id));
 
-export type BillInput = Omit<Bill, 'id'>;
+export type BillInput = Omit<Bill, 'id' | 'balance_updated'>;
 
 export function createBill(b: BillInput) {
 	db.prepare(
-		`INSERT INTO bills (name, amount_cents, category_id, frequency, start_date, kind, autopay, notes, active)
-		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
-	).run(b.name, b.amount_cents, b.category_id, b.frequency, b.start_date, b.kind, b.autopay, b.notes, b.active);
+		`INSERT INTO bills (name, amount_cents, category_id, frequency, start_date, kind, autopay, notes, active,
+		 balance_cents, apr_bp, balance_updated)
+		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+	).run(
+		b.name, b.amount_cents, b.category_id, b.frequency, b.start_date, b.kind, b.autopay, b.notes, b.active,
+		b.balance_cents, b.apr_bp, b.balance_cents === null ? null : todayISO()
+	);
 }
 
 export function updateBill(id: number, b: BillInput) {
+	const before = getBill(id);
 	db.prepare(
 		`UPDATE bills SET name = ?, amount_cents = ?, category_id = ?, frequency = ?, start_date = ?,
-		 kind = ?, autopay = ?, notes = ?, active = ? WHERE id = ?`
-	).run(b.name, b.amount_cents, b.category_id, b.frequency, b.start_date, b.kind, b.autopay, b.notes, b.active, id);
+		 kind = ?, autopay = ?, notes = ?, active = ?, apr_bp = ? WHERE id = ?`
+	).run(b.name, b.amount_cents, b.category_id, b.frequency, b.start_date, b.kind, b.autopay, b.notes, b.active, b.apr_bp, id);
+	if (before?.balance_cents !== b.balance_cents) setBalance(id, b.balance_cents);
 }
+
+/**
+ * Enter the balance by hand (e.g. from a statement). It replaces whatever the app had worked out,
+ * so earlier payments are no longer "in" it: un-marking one of them won't add it back.
+ */
+export function setBalance(id: number, balanceCents: number | null, asOf = todayISO()) {
+	db.prepare('UPDATE bills SET balance_cents = ?, balance_updated = ? WHERE id = ?').run(
+		balanceCents,
+		balanceCents === null ? null : asOf,
+		id
+	);
+	db.prepare('UPDATE payments SET balance_applied = 0 WHERE bill_id = ?').run(id);
+}
+
+/** Active bills that track a balance (credit cards, loans), biggest first. */
+/** Ids of bills whose balance comes from a linked bank account. */
+export const bankLinkedBillIds = () =>
+	(db.prepare("SELECT bill_id FROM bank_accounts WHERE role = 'debt' AND bill_id IS NOT NULL").all() as { bill_id: number }[]).map(
+		(r) => r.bill_id
+	);
+
+export const listDebts = () =>
+	plain<Bill>(
+		db.prepare('SELECT * FROM bills WHERE active = 1 AND balance_cents IS NOT NULL ORDER BY balance_cents DESC').all()
+	);
 
 export const deleteBill = (id: number) => db.prepare('DELETE FROM bills WHERE id = ?').run(id);
 
 // ---------- payments ----------
+const getPayment = (billId: number, dueDate: string) =>
+	one<{ amount_cents: number; balance_applied: number }>(
+		db.prepare('SELECT * FROM payments WHERE bill_id = ? AND due_date = ?').get(billId, dueDate)
+	);
+
+/** Record a payment. For a bill with a balance, the payment comes off the balance. */
 export function markPaid(billId: number, dueDate: string, amountCents: number) {
-	db.prepare(
-		`INSERT INTO payments (bill_id, due_date, amount_cents) VALUES (?, ?, ?)
-		 ON CONFLICT (bill_id, due_date) DO UPDATE SET amount_cents = excluded.amount_cents`
-	).run(billId, dueDate, amountCents);
+	transaction(() => {
+		const bill = getBill(billId);
+		const previous = getPayment(billId, dueDate)?.balance_applied ?? 0;
+		let applied = 0;
+		// A card linked to the bank gets its balance from there, which already includes the payment.
+		const bankLinked = !!db.prepare("SELECT 1 FROM bank_accounts WHERE bill_id = ? AND role = 'debt'").get(billId);
+		if (bill && bill.balance_cents !== null && !bankLinked) {
+			// Undo what an earlier version of this payment took off, then take off the new amount (not below 0).
+			const owed = bill.balance_cents + previous;
+			const newBalance = Math.max(0, owed - amountCents);
+			applied = owed - newBalance;
+			db.prepare('UPDATE bills SET balance_cents = ? WHERE id = ?').run(newBalance, billId);
+		}
+		db.prepare(
+			`INSERT INTO payments (bill_id, due_date, amount_cents, balance_applied) VALUES (?, ?, ?, ?)
+			 ON CONFLICT (bill_id, due_date) DO UPDATE SET amount_cents = excluded.amount_cents,
+			 balance_applied = excluded.balance_applied`
+		).run(billId, dueDate, amountCents, applied);
+	});
 }
 
-export const markUnpaid = (billId: number, dueDate: string) =>
-	db.prepare('DELETE FROM payments WHERE bill_id = ? AND due_date = ?').run(billId, dueDate);
+export function markUnpaid(billId: number, dueDate: string) {
+	transaction(() => {
+		const applied = getPayment(billId, dueDate)?.balance_applied ?? 0;
+		if (applied) {
+			db.prepare('UPDATE bills SET balance_cents = balance_cents + ? WHERE id = ? AND balance_cents IS NOT NULL').run(
+				applied,
+				billId
+			);
+		}
+		db.prepare('DELETE FROM payments WHERE bill_id = ? AND due_date = ?').run(billId, dueDate);
+	});
+}
 
 // ---------- income ----------
 export const listIncome = () =>
@@ -141,12 +203,10 @@ export const markNotReceived = (incomeId: number, expectedDate: string) =>
 
 /** Money that came in off-schedule: a bonus, a side job, a late or partial payment. */
 export function addExtraReceipt(incomeId: number | null, receivedDate: string, amountCents: number, note: string) {
-	db.prepare('INSERT INTO receipts (income_id, expected_date, received_date, amount_cents, note) VALUES (?, NULL, ?, ?, ?)').run(
-		incomeId,
-		receivedDate,
-		amountCents,
-		note
-	);
+	const r = db
+		.prepare('INSERT INTO receipts (income_id, expected_date, received_date, amount_cents, note) VALUES (?, NULL, ?, ?, ?)')
+		.run(incomeId, receivedDate, amountCents, note);
+	return Number(r.lastInsertRowid);
 }
 
 export const deleteExtraReceipt = (id: number) =>

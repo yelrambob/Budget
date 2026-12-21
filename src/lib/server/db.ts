@@ -8,6 +8,24 @@ mkdirSync(dataDir, { recursive: true });
 export const db = new DatabaseSync(join(dataDir, 'budget.db'));
 db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;');
 
+let depth = 0;
+/** Run fn in a transaction; nested calls become savepoints, so helpers can call each other. */
+export function transaction<T>(fn: () => T): T {
+	const sp = `sp${depth}`;
+	db.exec(depth === 0 ? 'BEGIN' : `SAVEPOINT ${sp}`);
+	depth++;
+	try {
+		const result = fn();
+		depth--;
+		db.exec(depth === 0 ? 'COMMIT' : `RELEASE ${sp}`);
+		return result;
+	} catch (e) {
+		depth--;
+		db.exec(depth === 0 ? 'ROLLBACK' : `ROLLBACK TO ${sp}; RELEASE ${sp}`);
+		throw e;
+	}
+}
+
 db.exec(`
 CREATE TABLE IF NOT EXISTS categories (
 	id INTEGER PRIMARY KEY,
@@ -66,10 +84,58 @@ CREATE UNIQUE INDEX IF NOT EXISTS receipts_expected ON receipts (income_id, expe
 CREATE INDEX IF NOT EXISTS receipts_date ON receipts (received_date);
 `);
 
+// Bank linking (SimpleFIN). settings holds the access URL and last sync time.
+db.exec(`
+CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+
+CREATE TABLE IF NOT EXISTS bank_accounts (
+	id TEXT PRIMARY KEY,
+	org TEXT NOT NULL DEFAULT '',
+	name TEXT NOT NULL,
+	balance_cents INTEGER NOT NULL DEFAULT 0,
+	balance_date TEXT,
+	-- cash: checking/savings, watched for bills and income. debt: a card or loan, linked to a bill
+	-- whose balance it keeps up to date. ignore: skipped.
+	role TEXT NOT NULL DEFAULT 'cash',
+	bill_id INTEGER REFERENCES bills(id) ON DELETE SET NULL
+);
+
+CREATE TABLE IF NOT EXISTS bank_transactions (
+	account_id TEXT NOT NULL REFERENCES bank_accounts(id) ON DELETE CASCADE,
+	id TEXT NOT NULL,
+	posted TEXT NOT NULL,
+	amount_cents INTEGER NOT NULL,
+	description TEXT NOT NULL DEFAULT '',
+	-- new: waiting for review (suggested = the app has a guess). matched: applied to a bill or income.
+	-- ignored: not a bill or income. other: no guess, tucked away under "other activity".
+	status TEXT NOT NULL DEFAULT 'new',
+	suggestion TEXT,
+	bill_id INTEGER REFERENCES bills(id) ON DELETE SET NULL,
+	income_id INTEGER REFERENCES income(id) ON DELETE SET NULL,
+	due_date TEXT,
+	receipt_id INTEGER,
+	note TEXT NOT NULL DEFAULT '',
+	PRIMARY KEY (account_id, id)
+);
+CREATE INDEX IF NOT EXISTS bank_tx_status ON bank_transactions (status, posted);
+
+-- "Always treat transactions like this one as ...", keyed on the description with numbers stripped.
+CREATE TABLE IF NOT EXISTS match_rules (
+	pattern TEXT PRIMARY KEY,
+	target TEXT NOT NULL
+);
+`);
+
 // Databases made by older versions: add columns that came later.
 const hasColumn = (table: string, col: string) =>
 	(db.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[]).some((c) => c.name === col);
 if (!hasColumn('income', 'kind')) db.exec("ALTER TABLE income ADD COLUMN kind TEXT NOT NULL DEFAULT 'fixed'");
+// Debts: what's owed (null = not tracked), APR in hundredths of a percent, and when the balance was last entered.
+if (!hasColumn('bills', 'balance_cents')) db.exec('ALTER TABLE bills ADD COLUMN balance_cents INTEGER');
+if (!hasColumn('bills', 'apr_bp')) db.exec('ALTER TABLE bills ADD COLUMN apr_bp INTEGER');
+if (!hasColumn('bills', 'balance_updated')) db.exec('ALTER TABLE bills ADD COLUMN balance_updated TEXT');
+// How much of each payment was taken off the bill's balance, so un-marking it can put it back.
+if (!hasColumn('payments', 'balance_applied')) db.exec('ALTER TABLE payments ADD COLUMN balance_applied INTEGER NOT NULL DEFAULT 0');
 
 const DEFAULT_CATEGORIES: [string, string, string][] = [
 	['Housing', '🏠', '#0f766e'],

@@ -8,6 +8,8 @@
 		{ href: '/', label: 'Month', icon: '📅' },
 		{ href: '/bills', label: 'Bills', icon: '🧾' },
 		{ href: '/income', label: 'Income', icon: '💵' },
+		{ href: '/debts', label: 'Debts', icon: '💳' },
+		{ href: '/bank', label: 'Bank', icon: '🏦' },
 		{ href: '/categories', label: 'Categories', icon: '🏷️' }
 	];
 
@@ -103,7 +105,7 @@
 
 		nav.bottom {
 			display: grid;
-			grid-template-columns: repeat(4, 1fr);
+			grid-template-columns: repeat(6, 1fr);
 			position: fixed;
 			left: 0;
 			right: 0;

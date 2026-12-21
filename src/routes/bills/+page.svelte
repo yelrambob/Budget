@@ -57,6 +57,7 @@
 								{#if b.kind === 'variable'}<span class="pill">Varies</span>{/if}
 								{#if b.autopay}<span class="pill">Autopay</span>{/if}
 								{#if !b.active}<span class="pill">Paused</span>{/if}
+								{#if b.balance_cents !== null}<span class="pill">Owe {money(b.balance_cents)}</span>{/if}
 							</span>
 						</span>
 						<span class="num amount">{b.kind === 'variable' ? '~' : ''}{money(b.amount_cents)}</span>

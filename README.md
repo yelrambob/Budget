@@ -9,6 +9,12 @@ A personal budget app for tracking bills (rent, credit cards, streaming, utiliti
 - **Fixed or variable amounts**: for variable bills (electric, credit card) you enter the real amount when you mark them paid.
 - **Income**: paychecks, child support, alimony and other income, on the same schedules or with no set schedule.
 - **Variable income**: for income that changes, enter a best guess; when it arrives, tap **Got it** and enter what really came in. Payments that are late show as *Not received*. **+ Log money received** records extra money that came in off-schedule (bonuses, side jobs, back payments). The Income page shows the average of what each source has actually paid lately, and what came in over the last 3 months.
+- **Debts**: give a credit card or loan its balance owed and APR (the bill's amount is the minimum payment). Payments you mark paid come off the balance automatically; un-marking one puts it back. The Debts page shows the total owed, minimums, monthly interest and an estimated payoff date for each. New charges and interest aren't known to the app, so update a balance from your statement now and then.
+- **Bank linking (optional)**: connect your banks and cards through [SimpleFIN Bridge](https://bridge.simplefin.org) (a paid, read-only service). On the **Bank** page, paste a setup token from SimpleFIN. Budget then syncs every 6 hours while it's running (or press **Sync now**):
+  - card and loan balances come straight from the bank (pick which bill each account belongs to),
+  - withdrawals that look like a bill, and deposits that look like income, show up under **To check** with a guess; press OK to mark the bill paid or the income received,
+  - with **Always do this for ones like it**, future transactions with the same description are matched automatically. **Undo** under *Recently handled* reverses one and forgets the rule.
+  The link is stored only in your `budget.db`. Disconnecting removes downloaded transactions but leaves your bills, income and payments alone.
 - **Categories**: 12 defaults. Add, rename, recolor or delete them.
 - **Works on phones**: open it in the browser and use "Add to Home Screen" so it behaves like an app. Dark mode follows your device.
 
