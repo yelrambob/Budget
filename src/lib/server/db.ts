@@ -46,9 +46,30 @@ CREATE TABLE IF NOT EXISTS income (
 	amount_cents INTEGER NOT NULL,
 	frequency TEXT NOT NULL DEFAULT 'monthly',
 	start_date TEXT NOT NULL,
+	kind TEXT NOT NULL DEFAULT 'fixed',
 	active INTEGER NOT NULL DEFAULT 1
 );
+
+-- Money that actually came in. expected_date links it to a scheduled income date
+-- (marking that paycheck/payment as received); without one it's an extra, unscheduled deposit.
+CREATE TABLE IF NOT EXISTS receipts (
+	id INTEGER PRIMARY KEY,
+	income_id INTEGER REFERENCES income(id) ON DELETE SET NULL,
+	expected_date TEXT,
+	received_date TEXT NOT NULL,
+	amount_cents INTEGER NOT NULL,
+	note TEXT NOT NULL DEFAULT '',
+	created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE UNIQUE INDEX IF NOT EXISTS receipts_expected ON receipts (income_id, expected_date)
+	WHERE expected_date IS NOT NULL;
+CREATE INDEX IF NOT EXISTS receipts_date ON receipts (received_date);
 `);
+
+// Databases made by older versions: add columns that came later.
+const hasColumn = (table: string, col: string) =>
+	(db.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[]).some((c) => c.name === col);
+if (!hasColumn('income', 'kind')) db.exec("ALTER TABLE income ADD COLUMN kind TEXT NOT NULL DEFAULT 'fixed'");
 
 const DEFAULT_CATEGORIES: [string, string, string][] = [
 	['Housing', '🏠', '#0f766e'],

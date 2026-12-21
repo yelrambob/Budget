@@ -1,5 +1,5 @@
 import { parseMoney } from '$lib/money';
-import { FREQUENCIES } from '$lib/schedule';
+import { FREQUENCIES, INCOME_FREQUENCIES } from '$lib/schedule';
 import type { BillInput } from './repo';
 import type { Income } from '$lib/types';
 
@@ -42,11 +42,15 @@ export function parseIncome(f: FormData): Result<Omit<Income, 'id'>> {
 	const amount = parseMoney(str(f, 'amount'));
 	const frequency = str(f, 'frequency');
 	const start_date = str(f, 'start_date');
+	const kind = str(f, 'kind') === 'variable' ? 'variable' : 'fixed';
 
 	if (!name) return { ok: false, error: 'Give the income a name, e.g. "Paycheck".' };
-	if (amount === null) return { ok: false, error: 'Enter an amount like 2500.00.' };
-	if (!(frequency in FREQUENCIES)) return { ok: false, error: 'Pick how often you get paid.' };
+	if (amount === null)
+		return { ok: false, error: kind === 'variable' ? 'Enter your best guess per payment, like 1800.00.' : 'Enter an amount like 2500.00.' };
+	if (!(frequency in INCOME_FREQUENCIES)) return { ok: false, error: 'Pick how often you get paid.' };
 	if (!isDate(start_date)) return { ok: false, error: 'Pick a pay date.' };
 
-	return { ok: true, value: { name, amount_cents: amount, frequency, start_date, active: 1 } };
+	return { ok: true, value: { name, amount_cents: amount, frequency, start_date, kind, active: 1 } };
 }
+
+export { isDate };

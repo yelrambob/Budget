@@ -1,9 +1,13 @@
 import { fail } from '@sveltejs/kit';
 import type { Actions, PageServerLoad } from './$types';
-import { createIncome, deleteIncome, listIncome, updateIncome } from '$lib/server/repo';
+import { createIncome, deleteIncome, listIncome, receivedByMonth, recentAverages, updateIncome } from '$lib/server/repo';
 import { parseIncome } from '$lib/server/forms';
+import { currentMonth } from '$lib/schedule';
 
-export const load: PageServerLoad = () => ({ income: listIncome() });
+export const load: PageServerLoad = () => {
+	const { y, m } = currentMonth();
+	return { income: listIncome(), averages: recentAverages(), history: receivedByMonth(y, m, 3) };
+};
 
 export const actions: Actions = {
 	save: async ({ request }) => {

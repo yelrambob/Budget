@@ -20,6 +20,16 @@
 		return t.toISOString().slice(0, 10);
 	}
 
+	const monthPrefix = $derived(`${data.y}-${String(data.m).padStart(2, '0')}`);
+	const extraDefaultDate = $derived(today.startsWith(monthPrefix) ? today : `${monthPrefix}-01`);
+	let addingExtra = $state(false);
+	const extraDone = () =>
+		async ({ result, update }: { result: { type: string }; update: () => Promise<void> }) => {
+			await update();
+			if (result.type === 'success') addingExtra = false;
+		};
+	const hasIncome = $derived(data.incomeItems.length > 0 || data.extras.length > 0);
+
 	const maxCat = $derived(Math.max(1, ...data.byCategory.map((c) => c.total)));
 	const paidPct = $derived(data.totals.bills ? (data.totals.paid / data.totals.bills) * 100 : 0);
 </script>
@@ -34,6 +44,9 @@
 	<div class="card stat">
 		<span class="muted">Income</span>
 		<strong class="num">{money(data.totals.income)}</strong>
+		{#if data.totals.pendingIncome > 0}
+			<small class="muted">{money(data.totals.received)} received</small>
+		{/if}
 	</div>
 	<div class="card stat">
 		<span class="muted">Bills</span>
@@ -48,6 +61,11 @@
 		<strong class="num" class:good={data.totals.leftover >= 0} class:bad={data.totals.leftover < 0}>
 			{money(data.totals.leftover)}
 		</strong>
+		{#if data.totals.pendingIncome > 0}
+			<small class="muted" title="Money received so far minus all of this month's bills">
+				<span class:bad={data.totals.leftoverReceived < 0}>{money(data.totals.leftoverReceived)}</span> with only what's in
+			</small>
+		{/if}
 	</div>
 </section>
 
@@ -127,8 +145,115 @@
 	</div>
 {/if}
 
-{#if data.incomeItems.length === 0}
+<div class="row section-head">
+	<h2>Income this month</h2>
+	<span class="spacer"></span>
+	{#if !addingExtra}
+		<button class="btn small" onclick={() => (addingExtra = true)}>+ Log money received</button>
+	{/if}
+</div>
+{#if form?.incomeError}<p class="error">{form.incomeError}</p>{/if}
+
+{#if addingExtra}
+	<form method="POST" action="?/addExtra" use:enhance={extraDone} class="card stack extra-form">
+		{#if form?.extraError}<p class="error">{form.extraError}</p>{/if}
+		<p class="muted small-text">For money that came in off-schedule: a bonus, a side job, tips, or a late or partial payment.</p>
+		<div class="grid-2">
+			<label>
+				Amount ($)
+				<input name="amount" inputmode="decimal" placeholder="0.00" required />
+			</label>
+			<label>Date received <input type="date" name="date" value={extraDefaultDate} required /></label>
+			<label>
+				From
+				<select name="income_id">
+					<option value="">Something else</option>
+					{#each data.sources as src}<option value={src.id}>{src.name}</option>{/each}
+				</select>
+			</label>
+			<label>Note <input name="note" placeholder="e.g. Back child support for March" autocomplete="off" /></label>
+		</div>
+		<div class="row">
+			<button class="btn primary">Add</button>
+			<button type="button" class="btn" onclick={() => (addingExtra = false)}>Cancel</button>
+		</div>
+	</form>
+{/if}
+
+{#if !hasIncome}
 	<p class="muted hint">Tip: <a href="/income">add your income</a> to see what's left over each month.</p>
+{:else}
+	<ul class="card list due">
+		{#each data.incomeItems as item (item.income.id + item.date)}
+			{@const late = !item.received && item.date < today}
+			<li>
+				<span class="dot" style="background: var(--good)"></span>
+				<div class="info">
+					<a class="name" href="/income">💵 {item.income.name}</a>
+					<span class="meta">
+						{shortDate(item.date)}
+						{#if late}<span class="pill bad">Not received</span>{/if}
+						{#if item.income.kind === 'variable' && !item.received}<span class="pill">Estimate</span>{/if}
+						{#if item.received && item.received.amount_cents !== item.income.amount_cents}
+							{@const diff = item.received.amount_cents - item.income.amount_cents}
+							<span class="pill" class:bad={diff < 0} class:goodpill={diff > 0}>
+								{diff > 0 ? '+' : '−'}{money(Math.abs(diff))} vs expected
+							</span>
+						{/if}
+					</span>
+				</div>
+
+				{#if item.received}
+					<span class="num amount good">{money(item.received.amount_cents)}</span>
+					<form method="POST" action="?/unreceive" use:enhance>
+						<input type="hidden" name="income_id" value={item.income.id} />
+						<input type="hidden" name="date" value={item.date} />
+						<button class="btn small paid-btn" title="Mark as not received">✓ Got it</button>
+					</form>
+				{:else}
+					<form method="POST" action="?/receive" use:enhance class="payform">
+						<input type="hidden" name="income_id" value={item.income.id} />
+						<input type="hidden" name="date" value={item.date} />
+						{#if item.income.kind === 'variable'}
+							<input
+								class="amt-input num"
+								name="amount"
+								inputmode="decimal"
+								value={centsToInput(item.income.amount_cents)}
+								aria-label="Amount received"
+							/>
+						{:else}
+							<span class="num amount">{money(item.income.amount_cents)}</span>
+						{/if}
+						<button class="btn small primary">Got it</button>
+					</form>
+				{/if}
+			</li>
+		{/each}
+		{#each data.extras as r (r.id)}
+			<li class="paid-extra">
+				<span class="dot" style="background: var(--good)"></span>
+				<div class="info">
+					<span class="name plain">➕ {r.income_name ?? r.note}</span>
+					<span class="meta">
+						{shortDate(r.received_date)}
+						{#if r.income_name && r.note}· {r.note}{/if}
+						<span class="pill">Extra</span>
+					</span>
+				</div>
+				<span class="num amount good">{money(r.amount_cents)}</span>
+				<form method="POST" action="?/deleteExtra" use:enhance>
+					<input type="hidden" name="id" value={r.id} />
+					<button
+						class="btn small"
+						title="Remove"
+						aria-label="Remove"
+						onclick={(e) => !confirm('Remove this entry?') && e.preventDefault()}>✕</button
+					>
+				</form>
+			</li>
+		{/each}
+	</ul>
 {/if}
 
 <style>
@@ -291,6 +416,36 @@
 	.bar div {
 		height: 100%;
 		border-radius: 999px;
+	}
+
+	.stat small {
+		font-size: 0.75rem;
+	}
+
+	.section-head {
+		margin-top: 1.5rem;
+	}
+
+	.section-head h2 {
+		margin: 0;
+	}
+
+	.extra-form {
+		margin-top: 0.75rem;
+	}
+
+	.small-text {
+		font-size: 0.85rem;
+		margin: 0;
+	}
+
+	.name.plain {
+		color: var(--text);
+	}
+
+	.pill.goodpill {
+		color: var(--good);
+		background: color-mix(in srgb, var(--good) 12%, transparent);
 	}
 
 	.hint {

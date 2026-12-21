@@ -7,7 +7,8 @@ A personal budget app for tracking bills (rent, credit cards, streaming, utiliti
 - **Month view**: what's due this month, what's paid, what's left to pay, and income minus bills. Use ‹ › to move between months.
 - **Bills**: pick a category, tap a quick-pick (Rent, Netflix, Electric, Credit Card…), and enter the amount and due date. Frequencies: weekly, every 2 weeks, monthly, every 3 months, yearly, one time.
 - **Fixed or variable amounts**: for variable bills (electric, credit card) you enter the real amount when you mark them paid.
-- **Income**: paychecks and other income, on the same schedules.
+- **Income**: paychecks, child support, alimony and other income, on the same schedules or with no set schedule.
+- **Variable income**: for income that changes, enter a best guess; when it arrives, tap **Got it** and enter what really came in. Payments that are late show as *Not received*. **+ Log money received** records extra money that came in off-schedule (bonuses, side jobs, back payments). The Income page shows the average of what each source has actually paid lately, and what came in over the last 3 months.
 - **Categories**: 12 defaults. Add, rename, recolor or delete them.
 - **Works on phones**: open it in the browser and use "Add to Home Screen" so it behaves like an app. Dark mode follows your device.
 
@@ -28,7 +29,6 @@ You need **Node.js 22.13 or newer** (https://nodejs.org, the LTS download).
 ```bash
 git clone https://github.com/yelrambob/Budget.git
 cd Budget
-git checkout claude/peaceful-goldberg-ajknbm
 npm install
 npm run dev
 ```

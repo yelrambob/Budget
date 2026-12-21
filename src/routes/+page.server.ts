@@ -1,7 +1,19 @@
 import { fail } from '@sveltejs/kit';
 import type { Actions, PageServerLoad } from './$types';
-import { markPaid, markUnpaid, monthOverview, getBill } from '$lib/server/repo';
-import { currentMonth } from '$lib/schedule';
+import {
+	addExtraReceipt,
+	deleteExtraReceipt,
+	getBill,
+	getIncome,
+	listIncome,
+	markNotReceived,
+	markPaid,
+	markReceived,
+	markUnpaid,
+	monthOverview
+} from '$lib/server/repo';
+import { isDate } from '$lib/server/forms';
+import { currentMonth, todayISO } from '$lib/schedule';
 import { parseMoney } from '$lib/money';
 
 export const load: PageServerLoad = ({ url }) => {
@@ -11,7 +23,10 @@ export const load: PageServerLoad = ({ url }) => {
 		const [py, pm] = param.split('-').map(Number);
 		if (pm >= 1 && pm <= 12) ({ y, m } = { y: py, m: pm });
 	}
-	return { y, m, ...monthOverview(y, m) };
+	const sources = listIncome()
+		.filter((i) => i.active)
+		.map((i) => ({ id: i.id, name: i.name }));
+	return { y, m, sources, ...monthOverview(y, m) };
 };
 
 export const actions: Actions = {
@@ -19,7 +34,7 @@ export const actions: Actions = {
 		const f = await request.formData();
 		const bill = getBill(Number(f.get('bill_id')));
 		const dueDate = String(f.get('due_date') ?? '');
-		if (!bill || !/^\d{4}-\d{2}-\d{2}$/.test(dueDate)) return fail(400, { error: 'Unknown bill.' });
+		if (!bill || !isDate(dueDate)) return fail(400, { error: 'Unknown bill.' });
 
 		const amountRaw = f.get('amount');
 		const amount = amountRaw === null ? bill.amount_cents : parseMoney(String(amountRaw));
@@ -30,5 +45,39 @@ export const actions: Actions = {
 	unpay: async ({ request }) => {
 		const f = await request.formData();
 		markUnpaid(Number(f.get('bill_id')), String(f.get('due_date') ?? ''));
+	},
+	receive: async ({ request }) => {
+		const f = await request.formData();
+		const income = getIncome(Number(f.get('income_id')));
+		const expected = String(f.get('date') ?? '');
+		if (!income || !isDate(expected)) return fail(400, { incomeError: 'Unknown income.' });
+
+		const amountRaw = f.get('amount');
+		const amount = amountRaw === null ? income.amount_cents : parseMoney(String(amountRaw));
+		if (amount === null) return fail(400, { incomeError: 'Enter the amount you got, like 1450.00.' });
+
+		// Record it as received today, unless it's for a future date (then on that date).
+		const today = todayISO();
+		markReceived(income.id, expected, expected > today ? expected : today, amount);
+	},
+	unreceive: async ({ request }) => {
+		const f = await request.formData();
+		markNotReceived(Number(f.get('income_id')), String(f.get('date') ?? ''));
+	},
+	addExtra: async ({ request }) => {
+		const f = await request.formData();
+		const amount = parseMoney(String(f.get('amount') ?? ''));
+		const date = String(f.get('date') ?? '');
+		const incomeId = Number(f.get('income_id')) || null;
+		const note = String(f.get('note') ?? '').trim();
+		if (amount === null || amount === 0) return fail(400, { extraError: 'Enter the amount you got, like 250.00.' });
+		if (!isDate(date)) return fail(400, { extraError: 'Pick the date you got it.' });
+		if (!incomeId && !note) return fail(400, { extraError: 'Pick where it came from, or describe it.' });
+		addExtraReceipt(incomeId, date, amount, note);
+		return { extraSaved: true };
+	},
+	deleteExtra: async ({ request }) => {
+		const f = await request.formData();
+		deleteExtraReceipt(Number(f.get('id')));
 	}
 };
