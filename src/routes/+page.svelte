@@ -78,6 +78,12 @@
 
 {#if form?.error}<p class="error">{form.error}</p>{/if}
 
+{#if data.toReview > 0}
+	<a class="card review-banner" href="/bank">
+		🏦 {data.toReview} bank transaction{data.toReview === 1 ? '' : 's'} to check <span class="spacer"></span> Review ›
+	</a>
+{/if}
+
 <h2>Due this month</h2>
 {#if data.due.length === 0}
 	<div class="card empty">
@@ -416,6 +422,18 @@
 	.bar div {
 		height: 100%;
 		border-radius: 999px;
+	}
+
+	.review-banner {
+		display: flex;
+		align-items: center;
+		gap: 0.5rem;
+		margin-top: 1rem;
+		padding: 0.75rem 1rem;
+		font-weight: 600;
+		text-decoration: none;
+		color: var(--text);
+		border-color: var(--accent);
 	}
 
 	.stat small {

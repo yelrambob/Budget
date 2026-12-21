@@ -30,3 +30,11 @@ export const handle: Handle = async ({ event, resolve }) => {
 	}
 	return resolve(event);
 };
+
+import type { ServerInit } from '@sveltejs/kit';
+import { startAutoSync } from '$lib/server/bank';
+
+/** Once the server starts: keep linked bank data fresh in the background. */
+export const init: ServerInit = () => {
+	startAutoSync();
+};

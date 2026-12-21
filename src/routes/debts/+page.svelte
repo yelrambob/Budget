@@ -76,7 +76,9 @@
 						<span class="meta">
 							Min {d.kind === 'variable' ? '~' : ''}{money(d.amount_cents)}
 							{#if d.apr_bp !== null}· {d.apr_bp / 100}% APR{/if}
-							{#if age !== null && age > 35}<span class="pill bad">Balance entered {age} days ago</span>{/if}
+							{#if data.synced.includes(d.id)}
+								<span class="pill">🏦 From bank{d.balance_updated ? `, ${d.balance_updated}` : ''}</span>
+							{:else if age !== null && age > 35}<span class="pill bad">Balance entered {age} days ago</span>{/if}
 						</span>
 					</div>
 					<strong class="num amount">{money(d.balance_cents ?? 0)}</strong>
@@ -110,8 +112,8 @@
 	</ul>
 
 	<p class="muted note">
-		Payments you mark as paid on the Month page come off these balances automatically. New charges and interest don't, so
-		update the balance from your statement now and then.
+		Balances marked 🏦 come from your bank each sync. For the others, payments you mark as paid come off automatically,
+		but new charges and interest don't, so update them from your statement now and then.
 	</p>
 {/if}
 

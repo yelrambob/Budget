@@ -1,9 +1,9 @@
 import { fail } from '@sveltejs/kit';
 import type { Actions, PageServerLoad } from './$types';
-import { getBill, listDebts, setBalance } from '$lib/server/repo';
+import { bankLinkedBillIds, getBill, listDebts, setBalance } from '$lib/server/repo';
 import { parseMoney } from '$lib/money';
 
-export const load: PageServerLoad = () => ({ debts: listDebts() });
+export const load: PageServerLoad = () => ({ debts: listDebts(), synced: bankLinkedBillIds() });
 
 export const actions: Actions = {
 	balance: async ({ request }) => {
