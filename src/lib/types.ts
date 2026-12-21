@@ -17,6 +17,12 @@ export interface Bill {
 	autopay: number;
 	notes: string;
 	active: number;
+	/** What's still owed, for credit cards and loans; null when not tracked. */
+	balance_cents: number | null;
+	/** Interest rate (APR) in hundredths of a percent: 2499 = 24.99%. */
+	apr_bp: number | null;
+	/** YYYY-MM-DD the balance was last entered by hand. */
+	balance_updated: string | null;
 }
 
 export interface Income {

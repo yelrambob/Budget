@@ -70,6 +70,12 @@ CREATE INDEX IF NOT EXISTS receipts_date ON receipts (received_date);
 const hasColumn = (table: string, col: string) =>
 	(db.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[]).some((c) => c.name === col);
 if (!hasColumn('income', 'kind')) db.exec("ALTER TABLE income ADD COLUMN kind TEXT NOT NULL DEFAULT 'fixed'");
+// Debts: what's owed (null = not tracked), APR in hundredths of a percent, and when the balance was last entered.
+if (!hasColumn('bills', 'balance_cents')) db.exec('ALTER TABLE bills ADD COLUMN balance_cents INTEGER');
+if (!hasColumn('bills', 'apr_bp')) db.exec('ALTER TABLE bills ADD COLUMN apr_bp INTEGER');
+if (!hasColumn('bills', 'balance_updated')) db.exec('ALTER TABLE bills ADD COLUMN balance_updated TEXT');
+// How much of each payment was taken off the bill's balance, so un-marking it can put it back.
+if (!hasColumn('payments', 'balance_applied')) db.exec('ALTER TABLE payments ADD COLUMN balance_applied INTEGER NOT NULL DEFAULT 0');
 
 const DEFAULT_CATEGORIES: [string, string, string][] = [
 	['Housing', '🏠', '#0f766e'],

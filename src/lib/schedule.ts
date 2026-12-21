@@ -99,3 +99,20 @@ export function shortDate(iso: string) {
 		day: 'numeric'
 	});
 }
+
+/**
+ * Months to pay off a balance at a fixed monthly payment and APR (in hundredths of a percent).
+ * Returns null if the payment doesn't cover the interest, so it would never be paid off.
+ */
+export function payoffMonths(balanceCents: number, aprBp: number | null, monthlyCents: number): number | null {
+	if (balanceCents <= 0) return 0;
+	if (monthlyCents <= 0) return null;
+	const r = (aprBp ?? 0) / 10000 / 12;
+	if (r === 0) return Math.ceil(balanceCents / monthlyCents);
+	if (monthlyCents <= balanceCents * r) return null;
+	return Math.ceil(-Math.log(1 - (r * balanceCents) / monthlyCents) / Math.log(1 + r));
+}
+
+/** Rough interest charged per month on a balance. */
+export const monthlyInterest = (balanceCents: number, aprBp: number | null) =>
+	Math.round((balanceCents * (aprBp ?? 0)) / 10000 / 12);
