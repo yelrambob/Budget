@@ -122,6 +122,7 @@ function unpack() {
 	process.env.HOST = process.env.HOST || '0.0.0.0'; // so your phone on the same Wi-Fi can reach it
 	process.env.DATA_DIR = dataDir;
 	process.env.NODE_ENV = 'production';
+	process.env.BUDGET_QUIT = '1'; // show a Quit button (on this computer only)
 	// Hide Node's "SQLite is an experimental feature" notice.
 	const emitWarning = process.emitWarning;
 	process.emitWarning = (warning, ...rest) => {

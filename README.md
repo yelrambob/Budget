@@ -14,7 +14,7 @@ A personal budget app for tracking bills (rent, credit cards, streaming, utiliti
   - card and loan balances come straight from the bank (pick which bill each account belongs to),
   - withdrawals that look like a bill, and deposits that look like income, show up under **To check** with a guess; press OK to mark the bill paid or the income received,
   - with **Always do this for ones like it**, future transactions with the same description are matched automatically. **Undo** under *Recently handled* reverses one and forgets the rule.
-  The link is stored only in your `budget.db`. Disconnecting removes downloaded transactions but leaves your bills, income and payments alone.
+  Click ✎ next to an account to give it a nickname ("Bills account", "Emergency fund"); syncing keeps it. The link is stored only in your `budget.db`. Disconnecting removes downloaded transactions but leaves your bills, income and payments alone.
 - **Categories**: 12 defaults. Add, rename, recolor or delete them.
 - **Works on phones**: open it in the browser and use "Add to Home Screen" so it behaves like an app. Dark mode follows your device.
 
@@ -24,7 +24,7 @@ A personal budget app for tracking bills (rent, credit cards, streaming, utiliti
 - Your browser opens on the app (http://localhost:8642). Double-clicking it again while it's running just reopens the tab.
 - Your data is kept in the `Budget` folder in your user folder (`C:\Users\<you>\Budget\budget.db`), so it carries over when you download a newer version.
 - The first time, Windows may say it "protected your PC". Click **More info → Run anyway**.
-- To stop it, end **Budget** in Task Manager, or just restart your computer.
+- To stop it, click **⏻ Quit** at the top right. (The button only shows up on the computer running Budget, not on your phone.)
 
 **Mac / Linux:** download `budget-x.y.z.zip`, unzip it, and run `./start-mac-linux.sh`. This version needs [Node.js](https://nodejs.org) 22.13 or newer. Its data is saved in the `data` folder next to the script.
 

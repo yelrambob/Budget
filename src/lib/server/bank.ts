@@ -23,6 +23,8 @@ export interface BankAccount {
 	id: string;
 	org: string;
 	name: string;
+	/** Your own name for the account; '' = use the bank's name. */
+	nickname: string;
 	balance_cents: number;
 	balance_date: string | null;
 	role: 'cash' | 'debt' | 'ignore';
@@ -142,7 +144,7 @@ function suggest(tx: { posted: string; amount_cents: number; description: string
 	if (tx.amount_cents < 0) {
 		// Money out: a bill. Words from a linked card's bank name count too ("CHASE CARD AUTOPAY" -> your Chase Visa).
 		const linkedOrgs = new Map<number, string[]>();
-		for (const a of listAccounts()) if (a.bill_id) linkedOrgs.set(a.bill_id, [a.org, a.name]);
+		for (const a of listAccounts()) if (a.bill_id) linkedOrgs.set(a.bill_id, [a.org, a.name, a.nickname]);
 		let best: { score: number; id: number } | null = null;
 		for (const bill of listBills().filter((b) => b.active)) {
 			if (account.role === 'debt' && account.bill_id === bill.id) continue; // a card can't pay itself
@@ -265,11 +267,15 @@ function resuggest() {
 	}
 }
 
+/** Give an account your own name (blank goes back to the bank's name). Syncing never changes it. */
+export const setNickname = (id: string, nickname: string) =>
+	db.prepare('UPDATE bank_accounts SET nickname = ? WHERE id = ?').run(nickname.trim().slice(0, 60), id);
+
 /** Cards and loans are usually reported as negative balances; what you owe is the size of it. */
 const owed = (balanceCents: number) => Math.abs(balanceCents);
 
 // ---------- review lists ----------
-const txWithAccount = `SELECT t.*, a.name AS account_name FROM bank_transactions t JOIN bank_accounts a ON a.id = t.account_id`;
+const txWithAccount = `SELECT t.*, COALESCE(NULLIF(a.nickname, ''), a.name) AS account_name FROM bank_transactions t JOIN bank_accounts a ON a.id = t.account_id`;
 export const listReview = () => plain<BankTx>(db.prepare(`${txWithAccount} WHERE t.status = 'new' ORDER BY t.posted DESC`).all());
 export const listOther = () =>
 	plain<BankTx>(db.prepare(`${txWithAccount} WHERE t.status = 'other' ORDER BY t.posted DESC LIMIT 200`).all());

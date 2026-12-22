@@ -5,6 +5,12 @@
 
 	let { data, form } = $props();
 	let busy = $state(false);
+	let renaming = $state<string | null>(null);
+	const renamed = () =>
+		async ({ update }: { update: () => Promise<void> }) => {
+			await update();
+			renaming = null;
+		};
 
 	const billName = (id: number | null) => data.bills.find((b) => b.id === id)?.name ?? 'a bill';
 	const incomeName = (id: number | null) => data.income.find((i) => i.id === id)?.name ?? 'income';
@@ -135,13 +141,31 @@
 		<ul class="card list accounts">
 			{#each data.accounts as a (a.id)}
 				<li>
-					<div class="txline">
-						<div class="info">
-							<span class="desc">{a.name}</span>
-							<span class="meta">{[a.org, a.balance_date ? `as of ${shortDate(a.balance_date)}` : ''].filter(Boolean).join(' · ')}</span>
+					{#if renaming === a.id}
+						<form method="POST" action="?/rename" use:enhance={renamed} class="row rename">
+							<input type="hidden" name="id" value={a.id} />
+							<!-- svelte-ignore a11y_autofocus -->
+							<input name="nickname" value={a.nickname} placeholder={a.name} maxlength="60" autocomplete="off" autofocus aria-label="Nickname" />
+							<button class="btn small primary">Save</button>
+							<button type="button" class="btn small" onclick={() => (renaming = null)}>Cancel</button>
+						</form>
+						<p class="muted small-text">Leave it blank to use the bank's name ({a.name}).</p>
+					{:else}
+						<div class="txline">
+							<div class="info">
+								<span class="desc acct-name">
+									{a.nickname || a.name}
+									<button class="linkish" onclick={() => (renaming = a.id)} title="Give it a nickname" aria-label="Rename {a.nickname || a.name}">✎</button>
+								</span>
+								<span class="meta">
+									{[a.nickname ? a.name : '', a.org, a.balance_date ? `as of ${shortDate(a.balance_date)}` : '']
+										.filter(Boolean)
+										.join(' · ')}
+								</span>
+							</div>
+							<strong class="num">{money(a.balance_cents)}</strong>
 						</div>
-						<strong class="num">{money(a.balance_cents)}</strong>
-					</div>
+					{/if}
 					<form method="POST" action="?/account" use:enhance>
 						<input type="hidden" name="id" value={a.id} />
 						<select name="use" value={accountUse(a)} onchange={(e) => e.currentTarget.form?.requestSubmit()} aria-label="How to use this account">
@@ -335,6 +359,29 @@
 		cursor: pointer;
 		font-weight: 700;
 		margin-bottom: 0.5rem;
+	}
+
+	.acct-name {
+		display: flex;
+		align-items: center;
+		gap: 0.4rem;
+	}
+
+	.linkish {
+		all: unset;
+		cursor: pointer;
+		color: var(--muted);
+		font-weight: normal;
+		font-size: 0.9rem;
+	}
+
+	.linkish:hover {
+		color: var(--accent);
+	}
+
+	.rename input[name='nickname'] {
+		flex: 1;
+		min-width: 10rem;
 	}
 
 	.handled {
