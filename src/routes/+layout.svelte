@@ -1,9 +1,11 @@
 <script lang="ts">
 	import '../app.css';
 	import { page } from '$app/state';
+	import PhoneLink from '$lib/PhoneLink.svelte';
 
 	let { children, data } = $props();
 	let stopped = $state(false);
+	let showPhone = $state(false);
 
 	async function quit() {
 		if (!confirm('Quit Budget? Everything is already saved. Double-click Budget to start it again.')) return;
@@ -38,10 +40,19 @@
 			{/each}
 		</nav>
 		{#if data.canQuit && !stopped}
-			<button class="quit" onclick={quit} title="Stop Budget">⏻ Quit</button>
+			<div class="tools">
+				{#if data.phone}
+					<button class="tool" onclick={() => (showPhone = true)} title="Open Budget on your phone">📱 Phone</button>
+				{/if}
+				<button class="tool quit" onclick={quit} title="Stop Budget">⏻ Quit</button>
+			</div>
 		{/if}
 	</div>
 </header>
+
+{#if showPhone && data.phone}
+	<PhoneLink addresses={data.phone} onclose={() => (showPhone = false)} />
+{/if}
 
 <main>
 	{#if stopped}
@@ -90,8 +101,13 @@
 		text-decoration: none;
 	}
 
-	.quit {
+	.tools {
 		margin-left: auto;
+		display: flex;
+		gap: 0.4rem;
+	}
+
+	.tool {
 		font: inherit;
 		font-size: 0.85rem;
 		font-weight: 600;
@@ -101,6 +117,11 @@
 		border-radius: 8px;
 		padding: 0.3rem 0.7rem;
 		cursor: pointer;
+	}
+
+	.tool:hover {
+		color: var(--accent);
+		border-color: var(--accent);
 	}
 
 	.quit:hover {
@@ -145,8 +166,13 @@
 	}
 
 	@media (max-width: 640px) {
-		.quit {
+		.tools {
 		margin-left: auto;
+		display: flex;
+		gap: 0.4rem;
+	}
+
+	.tool {
 		font: inherit;
 		font-size: 0.85rem;
 		font-weight: 600;
@@ -156,6 +182,11 @@
 		border-radius: 8px;
 		padding: 0.3rem 0.7rem;
 		cursor: pointer;
+	}
+
+	.tool:hover {
+		color: var(--accent);
+		border-color: var(--accent);
 	}
 
 	.quit:hover {
