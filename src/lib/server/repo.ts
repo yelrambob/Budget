@@ -36,7 +36,7 @@ export const listBills = () =>
 
 export const getBill = (id: number) => one<Bill>(db.prepare('SELECT * FROM bills WHERE id = ?').get(id));
 
-export type BillInput = Omit<Bill, 'id' | 'balance_updated'>;
+export type BillInput = Omit<Bill, 'id' | 'balance_updated' | 'practical'>;
 
 export function createBill(b: BillInput) {
 	db.prepare(
@@ -134,20 +134,15 @@ export const listIncome = () =>
 export const getIncome = (id: number) => one<Income>(db.prepare('SELECT * FROM income WHERE id = ?').get(id));
 
 export function createIncome(i: Omit<Income, 'id'>) {
-	db.prepare('INSERT INTO income (name, amount_cents, frequency, start_date, kind, active) VALUES (?, ?, ?, ?, ?, ?)').run(
-		i.name,
-		i.amount_cents,
-		i.frequency,
-		i.start_date,
-		i.kind,
-		i.active
-	);
+	db.prepare(
+		'INSERT INTO income (name, amount_cents, frequency, start_date, kind, notes, active) VALUES (?, ?, ?, ?, ?, ?, ?)'
+	).run(i.name, i.amount_cents, i.frequency, i.start_date, i.kind, i.notes, i.active);
 }
 
 export function updateIncome(id: number, i: Omit<Income, 'id'>) {
 	db.prepare(
-		'UPDATE income SET name = ?, amount_cents = ?, frequency = ?, start_date = ?, kind = ?, active = ? WHERE id = ?'
-	).run(i.name, i.amount_cents, i.frequency, i.start_date, i.kind, i.active, id);
+		'UPDATE income SET name = ?, amount_cents = ?, frequency = ?, start_date = ?, kind = ?, notes = ?, active = ? WHERE id = ?'
+	).run(i.name, i.amount_cents, i.frequency, i.start_date, i.kind, i.notes, i.active, id);
 }
 
 export const deleteIncome = (id: number) => db.prepare('DELETE FROM income WHERE id = ?').run(id);

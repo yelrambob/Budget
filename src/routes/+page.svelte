@@ -79,7 +79,7 @@
 {#if form?.error}<p class="error">{form.error}</p>{/if}
 
 {#if data.toReview > 0}
-	<a class="card review-banner" href="/bank">
+	<a class="card review-banner" href="/activity">
 		🏦 {data.toReview} bank transaction{data.toReview === 1 ? '' : 's'} to check <span class="spacer"></span> Review ›
 	</a>
 {/if}

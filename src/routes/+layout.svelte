@@ -23,8 +23,8 @@
 		{ href: '/bills', label: 'Bills', icon: '🧾' },
 		{ href: '/income', label: 'Income', icon: '💵' },
 		{ href: '/debts', label: 'Debts', icon: '💳' },
-		{ href: '/bank', label: 'Bank', icon: '🏦' },
-		{ href: '/categories', label: 'Categories', icon: '🏷️' }
+		{ href: '/accounts', label: 'Accounts', icon: '🏦' },
+		{ href: '/activity', label: 'Activity', icon: '🧮' }
 	];
 
 	const isActive = (href: string) =>

@@ -61,7 +61,7 @@ export function parseIncome(f: FormData): Result<Omit<Income, 'id'>> {
 	if (!(frequency in INCOME_FREQUENCIES)) return { ok: false, error: 'Pick how often you get paid.' };
 	if (!isDate(start_date)) return { ok: false, error: 'Pick a pay date.' };
 
-	return { ok: true, value: { name, amount_cents: amount, frequency, start_date, kind, active: 1 } };
+	return { ok: true, value: { name, amount_cents: amount, frequency, start_date, kind, notes: str(f, 'notes').slice(0, 1000), active: 1 } };
 }
 
 export { isDate };

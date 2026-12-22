@@ -14,6 +14,7 @@
 	let frequency = $state('biweekly');
 	let startDate = $state(todayISO());
 	let kind = $state<'fixed' | 'variable'>('fixed');
+	let notes = $state('');
 
 	function open(i: Income | 'new') {
 		editing = i === 'new' ? 'new' : i.id;
@@ -22,6 +23,7 @@
 		frequency = i === 'new' ? 'biweekly' : i.frequency;
 		startDate = i === 'new' ? todayISO() : i.start_date;
 		kind = i === 'new' ? 'fixed' : i.kind;
+		notes = i === 'new' ? '' : i.notes;
 	}
 
 	function applyPreset(p: (typeof INCOME_PRESETS)[number]) {
@@ -110,6 +112,10 @@
 				</label>
 			{/if}
 		</div>
+		<label>
+			Notes
+			<textarea name="notes" rows="2" bind:value={notes} placeholder="Employer, deductions, anything useful"></textarea>
+		</label>
 		<div class="row">
 			<button class="btn primary">{i ? 'Save' : 'Add income'}</button>
 			<button type="button" class="btn" onclick={() => (editing = null)}>Cancel</button>
@@ -173,6 +179,7 @@
 									· varies{#if data.averages[i.id]}, lately ~{money(data.averages[i.id].avg_cents)}{/if}
 								{/if}
 							</span>
+							{#if i.notes}<span class="muted note">📝 {i.notes}</span>{/if}
 						</span>
 						<span class="num amount good">
 							{#if i.kind === 'variable'}~{/if}{money(i.amount_cents)}
@@ -252,6 +259,11 @@
 
 	.meta {
 		font-size: 0.8rem;
+	}
+
+	.note {
+		font-size: 0.8rem;
+		white-space: pre-wrap;
 	}
 
 	.editform {

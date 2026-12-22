@@ -23,6 +23,8 @@ export interface Bill {
 	apr_bp: number | null;
 	/** YYYY-MM-DD the balance was last entered by hand. */
 	balance_updated: string | null;
+	/** 1 = counts toward practical net worth. */
+	practical: number;
 }
 
 export interface Income {
@@ -32,6 +34,7 @@ export interface Income {
 	frequency: string;
 	start_date: string;
 	kind: 'fixed' | 'variable';
+	notes: string;
 	active: number;
 }
 

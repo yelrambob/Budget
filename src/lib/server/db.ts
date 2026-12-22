@@ -137,6 +137,16 @@ if (!hasColumn('bills', 'balance_updated')) db.exec('ALTER TABLE bills ADD COLUM
 // How much of each payment was taken off the bill's balance, so un-marking it can put it back.
 // Your own name for a linked bank account; empty = use the bank's name.
 if (!hasColumn('bank_accounts', 'nickname')) db.exec("ALTER TABLE bank_accounts ADD COLUMN nickname TEXT NOT NULL DEFAULT ''");
+// Notes everywhere, interest rates on accounts, and which accounts count toward "practical" net worth.
+const addColumn = (table: string, col: string, def: string) => {
+	if (!hasColumn(table, col)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${col} ${def}`);
+};
+addColumn('bank_accounts', 'note', "TEXT NOT NULL DEFAULT ''");
+addColumn('bank_accounts', 'rate_bp', 'INTEGER'); // APR on cards/loans, APY on savings; hundredths of a percent
+addColumn('bank_accounts', 'practical', 'INTEGER NOT NULL DEFAULT 1');
+addColumn('bills', 'practical', 'INTEGER NOT NULL DEFAULT 1');
+addColumn('income', 'notes', "TEXT NOT NULL DEFAULT ''");
+addColumn('bank_transactions', 'memo', "TEXT NOT NULL DEFAULT ''"); // your note on a transaction
 if (!hasColumn('payments', 'balance_applied')) db.exec('ALTER TABLE payments ADD COLUMN balance_applied INTEGER NOT NULL DEFAULT 0');
 
 const DEFAULT_CATEGORIES: [string, string, string][] = [

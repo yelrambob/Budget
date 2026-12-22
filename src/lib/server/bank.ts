@@ -29,6 +29,16 @@ export interface BankAccount {
 	balance_date: string | null;
 	role: 'cash' | 'debt' | 'ignore';
 	bill_id: number | null;
+	note: string;
+	/** APR (cards, loans) or APY (savings), in hundredths of a percent. */
+	rate_bp: number | null;
+	/** 1 = counts toward practical net worth. */
+	practical: number;
+}
+
+export interface MatchRule {
+	pattern: string;
+	target: string;
 }
 
 export interface BankTx {
@@ -44,6 +54,8 @@ export interface BankTx {
 	due_date: string | null;
 	receipt_id: number | null;
 	note: string;
+	/** Your own note. */
+	memo: string;
 	account_name?: string;
 }
 
@@ -87,6 +99,39 @@ export const pattern = (description: string) =>
 		.replace(/[^a-z]+/g, ' ')
 		.replace(/\s+/g, ' ')
 		.trim();
+
+/** Bank codes that follow the useful part of a description ("... PAYROLL PPD ID 1620047000"). */
+const TAIL = new Set(['ppd', 'ccd', 'web', 'id', 'des', 'indn', 'trn', 'ach', 'pos', 'tel', 'co', 'entry', 'descr', 'orig']);
+
+/** Suggested text for a rule: the description up to the first bank code. "AHS Hospital Cor PAYROLL PPD ID: 162…" -> "ahs hospital cor payroll". */
+export function rulePattern(description: string) {
+	const ws = pattern(description)
+		.split(' ')
+		.filter((w) => w.length > 1);
+	const cut = ws.findIndex((w, i) => i >= 1 && TAIL.has(w));
+	return (cut === -1 ? ws : ws.slice(0, cut)).join(' ');
+}
+
+/** The rule for a description: the longest rule text it contains (whole words). */
+function findRule(description: string): MatchRule | undefined {
+	const d = ` ${pattern(description)} `;
+	return plain<MatchRule>(db.prepare('SELECT * FROM match_rules ORDER BY LENGTH(pattern) DESC').all()).find(
+		(r) => r.pattern && d.includes(` ${r.pattern} `)
+	);
+}
+
+export const listRules = () => plain<MatchRule>(db.prepare('SELECT * FROM match_rules ORDER BY pattern').all());
+export const deleteRule = (p: string) => db.prepare('DELETE FROM match_rules WHERE pattern = ?').run(p);
+
+/** Change a rule's text or what it does. */
+export function updateRule(oldPattern: string, newText: string, target: string) {
+	const p = pattern(newText);
+	if (!p) return;
+	transaction(() => {
+		deleteRule(oldPattern);
+		db.prepare('INSERT INTO match_rules (pattern, target) VALUES (?, ?) ON CONFLICT (pattern) DO UPDATE SET target = excluded.target').run(p, target);
+	});
+}
 
 const GENERIC = new Set([
 	'the', 'and', 'for', 'card', 'credit', 'bill', 'payment', 'pay', 'loan', 'insurance', 'monthly', 'premium',
@@ -213,23 +258,26 @@ const getTx = (accountId: string, id: string) => {
 };
 
 /** Apply a choice from the review list; with `remember`, do the same for matching transactions from now on. */
-export function assign(accountId: string, id: string, target: string, remember: boolean) {
+export function assign(accountId: string, id: string, target: string, remember: boolean, ruleText = '') {
 	const tx = getTx(accountId, id);
 	if (!tx) return;
 	transaction(() => {
 		apply(tx, target);
-		if (remember && tx.description) {
-			const p = pattern(tx.description);
+		const p = pattern(ruleText) || rulePattern(tx.description);
+		if (remember && p) {
 			db.prepare('INSERT INTO match_rules (pattern, target) VALUES (?, ?) ON CONFLICT (pattern) DO UPDATE SET target = excluded.target').run(p, target);
 			// Others like it that are still waiting.
 			for (const other of plain<BankTx>(
 				db.prepare("SELECT * FROM bank_transactions WHERE status IN ('new', 'other') ORDER BY posted").all()
 			)) {
-				if (pattern(other.description) === p) apply(other, target);
+				if (` ${pattern(other.description)} `.includes(` ${p} `)) apply(other, target);
 			}
 		}
 	});
 }
+
+export const setTxMemo = (accountId: string, id: string, memo: string) =>
+	db.prepare('UPDATE bank_transactions SET memo = ? WHERE account_id = ? AND id = ?').run(memo.trim().slice(0, 500), accountId, id);
 
 /** Put a transaction back up for review, reversing what it did. Also drops the rule that matched it. */
 export function undo(accountId: string, id: string) {
@@ -239,7 +287,8 @@ export function undo(accountId: string, id: string) {
 		if (tx.bill_id && tx.due_date) markUnpaid(tx.bill_id, tx.due_date);
 		if (tx.income_id && tx.due_date) markNotReceived(tx.income_id, tx.due_date);
 		if (tx.receipt_id) deleteExtraReceipt(tx.receipt_id);
-		db.prepare('DELETE FROM match_rules WHERE pattern = ?').run(pattern(tx.description));
+		const rule = findRule(tx.description);
+		if (rule) deleteRule(rule.pattern);
 		updateTx.run('new', null, null, null, null, '', accountId, id);
 	});
 }
@@ -271,6 +320,21 @@ function resuggest() {
 export const setNickname = (id: string, nickname: string) =>
 	db.prepare('UPDATE bank_accounts SET nickname = ? WHERE id = ?').run(nickname.trim().slice(0, 60), id);
 
+/** Notes, interest rate and the practical-net-worth choice for an account. */
+export function updateAccountDetails(id: string, d: { note: string; rate_bp: number | null; practical: boolean }) {
+	db.prepare('UPDATE bank_accounts SET note = ?, rate_bp = ?, practical = ? WHERE id = ?').run(
+		d.note.trim().slice(0, 1000),
+		d.rate_bp,
+		d.practical ? 1 : 0,
+		id
+	);
+	// A card or loan's rate is also its bill's APR (used for payoff estimates).
+	const acct = listAccounts().find((a) => a.id === id);
+	if (acct?.role === 'debt' && acct.bill_id && d.rate_bp !== null) {
+		db.prepare('UPDATE bills SET apr_bp = ? WHERE id = ?').run(d.rate_bp, acct.bill_id);
+	}
+}
+
 /** Cards and loans are usually reported as negative balances; what you owe is the size of it. */
 const owed = (balanceCents: number) => Math.abs(balanceCents);
 
@@ -283,6 +347,64 @@ export const listHandled = () =>
 	plain<BankTx>(
 		db.prepare(`${txWithAccount} WHERE t.status IN ('matched', 'ignored') ORDER BY t.posted DESC LIMIT 100`).all()
 	);
+export interface TxFilter {
+	account?: string;
+	q?: string;
+	show?: 'all' | 'check' | 'bills' | 'income' | 'ignored' | 'other';
+	limit?: number;
+}
+
+/** All downloaded transactions, newest first, with filters. With one account, also the balance after each. */
+export function listTransactions(f: TxFilter) {
+	const where: string[] = [];
+	const args: (string | number)[] = [];
+	if (f.account) {
+		where.push('t.account_id = ?');
+		args.push(f.account);
+	}
+	if (f.q) {
+		where.push("(t.description LIKE ? OR t.memo LIKE ? OR CAST(ABS(t.amount_cents) / 100.0 AS TEXT) LIKE ?)");
+		args.push(`%${f.q}%`, `%${f.q}%`, `${f.q.replace(/[$,]/g, '')}%`);
+	}
+	const show: Record<string, string> = {
+		check: "t.status = 'new'",
+		bills: "t.status = 'matched' AND t.bill_id IS NOT NULL",
+		income: "t.status = 'matched' AND t.income_id IS NOT NULL",
+		ignored: "t.status = 'ignored'",
+		other: "t.status = 'other'"
+	};
+	if (f.show && show[f.show]) where.push(show[f.show]);
+	const limit = Math.min(f.limit ?? 200, 5000);
+	const sql = `${txWithAccount} ${where.length ? `WHERE ${where.join(' AND ')}` : ''}
+		ORDER BY t.posted DESC, t.rowid DESC LIMIT ${limit + 1}`;
+	const rows = plain<BankTx>(db.prepare(sql).all(...args));
+
+	// Running balance: walk back from the account's current balance through all its transactions.
+	let balances: Map<string, number> | null = null;
+	const acct = f.account ? listAccounts().find((a) => a.id === f.account) : undefined;
+	if (acct) {
+		balances = new Map();
+		let bal = acct.balance_cents;
+		const all = db
+			.prepare('SELECT id, amount_cents FROM bank_transactions WHERE account_id = ? ORDER BY posted DESC, rowid DESC')
+			.all(acct.id) as { id: string; amount_cents: number }[];
+		for (const t of all) {
+			balances.set(t.id, bal);
+			bal -= t.amount_cents;
+		}
+	}
+	const total = (db.prepare(`SELECT COUNT(*) AS n FROM bank_transactions t ${where.length ? `WHERE ${where.join(' AND ')}` : ''}`).get(...args) as { n: number }).n;
+	return {
+		total,
+		more: rows.length > limit,
+		rows: rows.slice(0, limit).map((t) => ({
+			...t,
+			rule_text: rulePattern(t.description),
+			balance_after: balances?.get(t.id) ?? null
+		}))
+	};
+}
+
 export const reviewCount = () =>
 	(db.prepare("SELECT COUNT(*) AS n FROM bank_transactions WHERE status = 'new'").get() as { n: number }).n;
 
@@ -306,8 +428,8 @@ async function doSync() {
 
 	const last = getSetting('last_sync');
 	const now = Date.now() / 1000;
-	// First time: the last 45 days. After that, from a week before the last sync (banks post late).
-	const start = last ? Date.parse(last) / 1000 - 7 * 86_400 : now - 45 * 86_400;
+	// First time: as far back as SimpleFIN gives (it serves up to about 90 days). After that, from a week before the last sync (banks post late).
+	const start = last ? Date.parse(last) / 1000 - 7 * 86_400 : now - 90 * 86_400;
 
 	let data;
 	try {
@@ -385,9 +507,7 @@ function handleNew(tx: BankTx, account: BankAccount): boolean {
 		updateTx.run('ignored', null, null, null, null, 'Payment or refund on this card', tx.account_id, tx.id);
 		return false;
 	}
-	const rule = db.prepare('SELECT target FROM match_rules WHERE pattern = ?').get(pattern(tx.description)) as
-		| { target: string }
-		| undefined;
+	const rule = findRule(tx.description);
 	if (rule) {
 		apply(tx, rule.target);
 		return rule.target !== 'ignore';

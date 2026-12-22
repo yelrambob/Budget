@@ -26,6 +26,7 @@
 <div class="row head">
 	<h1>Bills</h1>
 	<span class="spacer"></span>
+	<a class="btn" href="/categories">🏷️ Categories</a>
 	<a class="btn primary" href="/bills/new">+ Add bill</a>
 </div>
 
@@ -58,7 +59,9 @@
 								{#if b.autopay}<span class="pill">Autopay</span>{/if}
 								{#if !b.active}<span class="pill">Paused</span>{/if}
 								{#if b.balance_cents !== null}<span class="pill">Owe {money(b.balance_cents)}</span>{/if}
+								{#if b.apr_bp !== null}<span class="pill">{b.apr_bp / 100}% APR</span>{/if}
 							</span>
+							{#if b.notes}<span class="note">📝 {b.notes}</span>{/if}
 						</span>
 						<span class="num amount">{b.kind === 'variable' ? '~' : ''}{money(b.amount_cents)}</span>
 						<span class="chev">›</span>
@@ -108,6 +111,12 @@
 		font-size: 0.8rem;
 		color: var(--muted);
 		flex-wrap: wrap;
+	}
+
+	.note {
+		font-size: 0.8rem;
+		color: var(--muted);
+		white-space: pre-wrap;
 	}
 
 	.amount {
