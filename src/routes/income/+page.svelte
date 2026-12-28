@@ -15,6 +15,7 @@
 	let startDate = $state(todayISO());
 	let kind = $state<'fixed' | 'variable'>('fixed');
 	let notes = $state('');
+	let autoEstimate = $state(true);
 
 	function open(i: Income | 'new') {
 		editing = i === 'new' ? 'new' : i.id;
@@ -24,6 +25,7 @@
 		startDate = i === 'new' ? todayISO() : i.start_date;
 		kind = i === 'new' ? 'fixed' : i.kind;
 		notes = i === 'new' ? '' : i.notes;
+		autoEstimate = i === 'new' ? true : !!i.auto_estimate;
 	}
 
 	function applyPreset(p: (typeof INCOME_PRESETS)[number]) {
@@ -34,7 +36,7 @@
 	}
 
 	const monthly = $derived(
-		data.income.filter((i) => i.active).reduce((s, i) => s + monthlyEquivalent(i.amount_cents, i.frequency), 0)
+		data.income.filter((i) => i.active).reduce((s, i) => s + monthlyEquivalent(i.estimate_cents ?? i.amount_cents, i.frequency), 0)
 	);
 	const historyAvg = $derived(
 		data.history.length ? Math.round(data.history.reduce((s, h) => s + h.total, 0) / data.history.length) : 0
@@ -112,6 +114,12 @@
 				</label>
 			{/if}
 		</div>
+		{#if kind === 'variable'}
+			<label class="check">
+				<input type="checkbox" name="auto_estimate" bind:checked={autoEstimate} />
+				Keep the estimate updated: use the average of my last 3 payments once there are some
+			</label>
+		{/if}
 		<label>
 			Notes
 			<textarea name="notes" rows="2" bind:value={notes} placeholder="Employer, deductions, anything useful"></textarea>
@@ -176,13 +184,13 @@
 							<span class="muted meta">
 								{INCOME_FREQUENCIES[i.frequency as IncomeFrequency] ?? i.frequency}
 								{#if i.kind === 'variable'}
-									· varies{#if data.averages[i.id]}, lately ~{money(data.averages[i.id].avg_cents)}{/if}
+									· varies{#if i.auto_estimate && i.estimate_cents !== i.amount_cents}, estimate from last 3{:else if data.averages[i.id]}, lately ~{money(data.averages[i.id].avg_cents)}{/if}
 								{/if}
 							</span>
 							{#if i.notes}<span class="muted note">📝 {i.notes}</span>{/if}
 						</span>
 						<span class="num amount good">
-							{#if i.kind === 'variable'}~{/if}{money(i.amount_cents)}
+							{#if i.kind === 'variable'}~{/if}{money(i.estimate_cents ?? i.amount_cents)}
 						</span>
 						<span class="muted">✎</span>
 					</button>

@@ -146,6 +146,7 @@ addColumn('bank_accounts', 'rate_bp', 'INTEGER'); // APR on cards/loans, APY on 
 addColumn('bank_accounts', 'practical', 'INTEGER NOT NULL DEFAULT 1');
 addColumn('bills', 'practical', 'INTEGER NOT NULL DEFAULT 1');
 addColumn('income', 'notes', "TEXT NOT NULL DEFAULT ''");
+addColumn('income', 'auto_estimate', 'INTEGER NOT NULL DEFAULT 0'); // estimate = average of the last 3 paychecks
 addColumn('bank_transactions', 'memo', "TEXT NOT NULL DEFAULT ''"); // your note on a transaction
 if (!hasColumn('payments', 'balance_applied')) db.exec('ALTER TABLE payments ADD COLUMN balance_applied INTEGER NOT NULL DEFAULT 0');
 

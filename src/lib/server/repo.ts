@@ -128,21 +128,40 @@ export function markUnpaid(billId: number, dueDate: string) {
 }
 
 // ---------- income ----------
-export const listIncome = () =>
-	plain<Income>(db.prepare('SELECT * FROM income ORDER BY active DESC, name COLLATE NOCASE').all());
+/** Average of the last 3 payments actually received from a source, or null. */
+function lastThreeAverage(incomeId: number) {
+	const r = db
+		.prepare(
+			`SELECT ROUND(AVG(amount_cents)) AS avg, COUNT(*) AS n FROM (
+			   SELECT amount_cents FROM receipts WHERE income_id = ? ORDER BY received_date DESC, id DESC LIMIT 3)`
+		)
+		.get(incomeId) as { avg: number | null; n: number };
+	return r.n ? r.avg : null;
+}
 
-export const getIncome = (id: number) => one<Income>(db.prepare('SELECT * FROM income WHERE id = ?').get(id));
+const withEstimate = (i: Income): Income => ({
+	...i,
+	estimate_cents: (i.kind === 'variable' && i.auto_estimate && lastThreeAverage(i.id)) || i.amount_cents
+});
+
+export const listIncome = () =>
+	plain<Income>(db.prepare('SELECT * FROM income ORDER BY active DESC, name COLLATE NOCASE').all()).map(withEstimate);
+
+export const getIncome = (id: number) => {
+	const i = one<Income>(db.prepare('SELECT * FROM income WHERE id = ?').get(id));
+	return i ? withEstimate(i) : undefined;
+};
 
 export function createIncome(i: Omit<Income, 'id'>) {
 	db.prepare(
-		'INSERT INTO income (name, amount_cents, frequency, start_date, kind, notes, active) VALUES (?, ?, ?, ?, ?, ?, ?)'
-	).run(i.name, i.amount_cents, i.frequency, i.start_date, i.kind, i.notes, i.active);
+		'INSERT INTO income (name, amount_cents, frequency, start_date, kind, notes, auto_estimate, active) VALUES (?, ?, ?, ?, ?, ?, ?, ?)'
+	).run(i.name, i.amount_cents, i.frequency, i.start_date, i.kind, i.notes, i.auto_estimate, i.active);
 }
 
 export function updateIncome(id: number, i: Omit<Income, 'id'>) {
 	db.prepare(
-		'UPDATE income SET name = ?, amount_cents = ?, frequency = ?, start_date = ?, kind = ?, notes = ?, active = ? WHERE id = ?'
-	).run(i.name, i.amount_cents, i.frequency, i.start_date, i.kind, i.notes, i.active, id);
+		'UPDATE income SET name = ?, amount_cents = ?, frequency = ?, start_date = ?, kind = ?, notes = ?, auto_estimate = ?, active = ? WHERE id = ?'
+	).run(i.name, i.amount_cents, i.frequency, i.start_date, i.kind, i.notes, i.auto_estimate, i.active, id);
 }
 
 export const deleteIncome = (id: number) => db.prepare('DELETE FROM income WHERE id = ?').run(id);
@@ -256,7 +275,7 @@ export function monthOverview(y: number, m: number) {
 
 	const extrasTotal = extras.reduce((s, r) => s + r.amount_cents, 0);
 	const scheduledReceived = incomeItems.reduce((s, i) => s + (i.received?.amount_cents ?? 0), 0);
-	const pendingIncome = incomeItems.reduce((s, i) => s + (i.received ? 0 : i.income.amount_cents), 0);
+	const pendingIncome = incomeItems.reduce((s, i) => s + (i.received ? 0 : (i.income.estimate_cents ?? i.income.amount_cents)), 0);
 	const receivedTotal = scheduledReceived + extrasTotal;
 	// Expected income: what came in, plus the estimate for dates that haven't come in yet.
 	const incomeTotal = receivedTotal + pendingIncome;

@@ -48,7 +48,7 @@ export function parseBill(f: FormData): Result<BillInput> {
 	};
 }
 
-export function parseIncome(f: FormData): Result<Omit<Income, 'id'>> {
+export function parseIncome(f: FormData): Result<Omit<Income, 'id' | 'estimate_cents'>> {
 	const name = str(f, 'name');
 	const amount = parseMoney(str(f, 'amount'));
 	const frequency = str(f, 'frequency');
@@ -61,7 +61,7 @@ export function parseIncome(f: FormData): Result<Omit<Income, 'id'>> {
 	if (!(frequency in INCOME_FREQUENCIES)) return { ok: false, error: 'Pick how often you get paid.' };
 	if (!isDate(start_date)) return { ok: false, error: 'Pick a pay date.' };
 
-	return { ok: true, value: { name, amount_cents: amount, frequency, start_date, kind, notes: str(f, 'notes').slice(0, 1000), active: 1 } };
+	return { ok: true, value: { name, amount_cents: amount, frequency, start_date, kind, notes: str(f, 'notes').slice(0, 1000), auto_estimate: kind === 'variable' && f.get('auto_estimate') ? 1 : 0, active: 1 } };
 }
 
 export { isDate };

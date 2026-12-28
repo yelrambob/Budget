@@ -72,7 +72,17 @@ export function netWorth() {
 	for (const { group, ...item } of items) groups.set(group, [...(groups.get(group) ?? []), item]);
 
 	const practical = items.filter((i) => i.practical);
+	const assets = items.filter((i) => i.role !== 'debt');
+	const debts = items.filter((i) => i.role === 'debt');
 	return {
+		/** Checking, savings and other accounts that aren't cards or loans. */
+		assets: sum(assets),
+		/** Only the accounts you ticked. */
+		selectedAssets: sum(assets.filter((i) => i.practical)),
+		/** Everything owed on cards and loans (a positive number). */
+		debt: -sum(debts),
+		selectedDebt: -sum(debts.filter((i) => i.practical)),
+		count: items.length,
 		total: sum(items),
 		have: sum(items.filter((i) => i.value_cents > 0)),
 		owe: -sum(items.filter((i) => i.value_cents < 0)),

@@ -64,16 +64,24 @@
 {#if data.worth.groups.length > 0}
 	<section class="worth">
 		<div class="card stat">
-			<span class="muted">Net worth</span>
-			<strong class="num" class:good={data.worth.total >= 0} class:bad={data.worth.total < 0}>{money(data.worth.total)}</strong>
-			<small class="muted">{money(data.worth.have)} have · {money(data.worth.owe)} owe</small>
+			<span class="muted">Total assets</span>
+			<strong class="num">{money(data.worth.assets)}</strong>
+			<small class="muted">All checking, savings and other accounts</small>
 		</div>
 		<div class="card stat">
-			<span class="muted">Practical net worth</span>
-			<strong class="num" class:good={data.worth.practical >= 0} class:bad={data.worth.practical < 0}>
-				{money(data.worth.practical)}
-			</strong>
-			<small class="muted">Only accounts ticked ✓ below</small>
+			<span class="muted">Selected accounts</span>
+			<strong class="num">{money(data.worth.selectedAssets)}</strong>
+			<small class="muted">Only the ones ticked ✓ below</small>
+		</div>
+		<div class="card stat">
+			<span class="muted">Total debt</span>
+			<strong class="num" class:bad={data.worth.debt > 0}>{money(data.worth.debt)}</strong>
+			<small class="muted">Credit cards and loans{#if data.worth.selectedDebt !== data.worth.debt} · {money(data.worth.selectedDebt)} ticked{/if}</small>
+		</div>
+		<div class="card stat">
+			<span class="muted">Net worth</span>
+			<strong class="num" class:good={data.worth.total >= 0} class:bad={data.worth.total < 0}>{money(data.worth.total)}</strong>
+			<small class="muted">Assets minus debt · ticked only: {money(data.worth.practical)}</small>
 		</div>
 	</section>
 
@@ -96,8 +104,8 @@
 							<button
 								class="check-btn"
 								class:on={it.practical}
-								title={it.practical ? 'Counts toward practical net worth' : 'Not counted in practical net worth'}
-								aria-label="Count {it.name} in practical net worth"
+								title={it.practical ? 'Included in the selected totals' : 'Not included in the selected totals'}
+								aria-label="Include {it.name} in the selected totals"
 								aria-pressed={it.practical}>{it.practical ? '✓' : ''}</button
 							>
 						</form>
@@ -145,7 +153,7 @@
 								Notes
 								<textarea name="note" rows="3" placeholder="Account number ending, login site, promo rate ends, anything">{it.note}</textarea>
 							</label>
-							<label class="check"><input type="checkbox" name="practical" checked={it.practical} /> Count in practical net worth</label>
+							<label class="check"><input type="checkbox" name="practical" checked={it.practical} /> Include in the selected totals</label>
 							<div class="row">
 								<button class="btn primary small">Save</button>
 								{#if it.kind === 'bill'}<a class="btn small" href="/bills/{it.id}">Edit bill</a>{/if}
@@ -319,8 +327,14 @@
 
 	.worth {
 		display: grid;
-		grid-template-columns: 1fr 1fr;
+		grid-template-columns: repeat(4, 1fr);
 		gap: 0.75rem;
+	}
+
+	@media (max-width: 640px) {
+		.worth {
+			grid-template-columns: 1fr 1fr;
+		}
 	}
 
 	.stat {

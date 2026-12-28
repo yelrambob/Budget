@@ -1,4 +1,6 @@
 import { db, transaction } from './db';
+import { getSetting, setSetting } from './settings';
+import { checkReminder } from './reminders';
 import { claim, fetchAccounts, type SfAccount } from './simplefin';
 import {
 	addExtraReceipt,
@@ -60,15 +62,6 @@ export interface BankTx {
 }
 
 // ---------- settings ----------
-const getSetting = (key: string) =>
-	(db.prepare('SELECT value FROM settings WHERE key = ?').get(key) as { value: string } | undefined)?.value ?? null;
-const setSetting = (key: string, value: string | null) =>
-	value === null
-		? db.prepare('DELETE FROM settings WHERE key = ?').run(key)
-		: db
-				.prepare('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value')
-				.run(key, value);
-
 export function bankStatus() {
 	return {
 		linked: getSetting('simplefin_access') !== null,
@@ -210,7 +203,8 @@ function suggest(tx: { posted: string; amount_cents: number; description: string
 		if (nameHit(inc.name, tx.description)) score += 2;
 		const open = openIncomeDate(inc, tx.posted, 6);
 		if (open) {
-			const off = Math.abs(inc.amount_cents - amount) / Math.max(1, inc.amount_cents);
+			const est = inc.estimate_cents ?? inc.amount_cents;
+			const off = Math.abs(est - amount) / Math.max(1, est);
 			if (inc.kind === 'fixed' ? off === 0 : off <= 0.25) score += 1;
 		}
 		if (score && (!best || score > best.score)) best = { score, id: inc.id };
@@ -533,4 +527,7 @@ export function startAutoSync() {
 	};
 	setTimeout(tick, 15_000);
 	setInterval(tick, 3600 * 1000).unref();
+	// The weekly phone reminder.
+	setTimeout(() => checkReminder(), 20_000);
+	setInterval(() => checkReminder(), 10 * 60 * 1000).unref();
 }
