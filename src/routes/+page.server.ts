@@ -14,6 +14,7 @@ import {
 } from '$lib/server/repo';
 import { isDate } from '$lib/server/forms';
 import { reviewCount } from '$lib/server/bank';
+import { netWorth } from '$lib/server/networth';
 import { currentMonth, todayISO } from '$lib/schedule';
 import { parseMoney } from '$lib/money';
 
@@ -27,7 +28,9 @@ export const load: PageServerLoad = ({ url }) => {
 	const sources = listIncome()
 		.filter((i) => i.active)
 		.map((i) => ({ id: i.id, name: i.name }));
-	return { y, m, sources, toReview: reviewCount(), ...monthOverview(y, m) };
+		const w = netWorth();
+	const money = w.count ? { assets: w.assets, selected: w.selectedAssets, debt: w.debt, total: w.total } : null;
+	return { y, m, sources, money, toReview: reviewCount(), ...monthOverview(y, m) };
 };
 
 export const actions: Actions = {

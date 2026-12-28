@@ -69,6 +69,23 @@
 	</div>
 </section>
 
+{#if data.money}
+	<a class="money" href="/accounts" title="See accounts">
+		<span class="mstat">
+			<span class="muted">Total assets</span>
+			<strong class="num">{money(data.money.assets)}</strong>
+		</span>
+		<span class="mstat">
+			<span class="muted">Selected accounts</span>
+			<strong class="num">{money(data.money.selected)}</strong>
+		</span>
+		<span class="mstat">
+			<span class="muted">Total debt</span>
+			<strong class="num" class:bad={data.money.debt > 0}>{money(data.money.debt)}</strong>
+		</span>
+	</a>
+{/if}
+
 {#if data.totals.bills > 0}
 	<div class="progress" title="{Math.round(paidPct)}% paid">
 		<div style="width: {paidPct}%"></div>
@@ -79,7 +96,7 @@
 {#if form?.error}<p class="error">{form.error}</p>{/if}
 
 {#if data.toReview > 0}
-	<a class="card review-banner" href="/bank">
+	<a class="card review-banner" href="/activity">
 		🏦 {data.toReview} bank transaction{data.toReview === 1 ? '' : 's'} to check <span class="spacer"></span> Review ›
 	</a>
 {/if}
@@ -200,8 +217,8 @@
 						{shortDate(item.date)}
 						{#if late}<span class="pill bad">Not received</span>{/if}
 						{#if item.income.kind === 'variable' && !item.received}<span class="pill">Estimate</span>{/if}
-						{#if item.received && item.received.amount_cents !== item.income.amount_cents}
-							{@const diff = item.received.amount_cents - item.income.amount_cents}
+						{#if item.received && item.received.amount_cents !== (item.income.estimate_cents ?? item.income.amount_cents)}
+							{@const diff = item.received.amount_cents - (item.income.estimate_cents ?? item.income.amount_cents)}
 							<span class="pill" class:bad={diff < 0} class:goodpill={diff > 0}>
 								{diff > 0 ? '+' : '−'}{money(Math.abs(diff))} vs expected
 							</span>
@@ -225,11 +242,11 @@
 								class="amt-input num"
 								name="amount"
 								inputmode="decimal"
-								value={centsToInput(item.income.amount_cents)}
+								value={centsToInput(item.income.estimate_cents ?? item.income.amount_cents)}
 								aria-label="Amount received"
 							/>
 						{:else}
-							<span class="num amount">{money(item.income.amount_cents)}</span>
+							<span class="num amount">{money(item.income.estimate_cents ?? item.income.amount_cents)}</span>
 						{/if}
 						<button class="btn small primary">Got it</button>
 					</form>
@@ -422,6 +439,32 @@
 	.bar div {
 		height: 100%;
 		border-radius: 999px;
+	}
+
+	.money {
+		display: grid;
+		grid-template-columns: repeat(3, 1fr);
+		gap: 0.5rem;
+		margin-top: 0.75rem;
+		padding: 0.7rem 1rem;
+		border-radius: 12px;
+		background: var(--surface-2);
+		color: var(--text);
+		text-decoration: none;
+	}
+
+	.mstat {
+		display: grid;
+		gap: 0.1rem;
+	}
+
+	.mstat span {
+		font-size: 0.75rem;
+		font-weight: 600;
+	}
+
+	.mstat strong {
+		font-size: 1.05rem;
 	}
 
 	.review-banner {

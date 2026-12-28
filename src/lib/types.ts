@@ -23,6 +23,8 @@ export interface Bill {
 	apr_bp: number | null;
 	/** YYYY-MM-DD the balance was last entered by hand. */
 	balance_updated: string | null;
+	/** 1 = counts toward practical net worth. */
+	practical: number;
 }
 
 export interface Income {
@@ -32,7 +34,12 @@ export interface Income {
 	frequency: string;
 	start_date: string;
 	kind: 'fixed' | 'variable';
+	notes: string;
+	/** 1 = for variable income, the estimate follows the average of the last 3 payments received. */
+	auto_estimate: number;
 	active: number;
+	/** What to expect per payment: amount_cents, or the recent average when auto_estimate is on. Computed. */
+	estimate_cents?: number;
 }
 
 export interface Receipt {

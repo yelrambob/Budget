@@ -75,11 +75,12 @@
 						<a class="name" href="/bills/{d.id}">{d.name}</a>
 						<span class="meta">
 							Min {d.kind === 'variable' ? '~' : ''}{money(d.amount_cents)}
-							{#if d.apr_bp !== null}· {d.apr_bp / 100}% APR{/if}
+							{#if d.apr_bp !== null}· {d.apr_bp / 100}% APR · ~{money(monthlyInterest(d.balance_cents ?? 0, d.apr_bp))}/mo interest{/if}
 							{#if data.synced.includes(d.id)}
 								<span class="pill">🏦 From bank{d.balance_updated ? `, ${d.balance_updated}` : ''}</span>
 							{:else if age !== null && age > 35}<span class="pill bad">Balance entered {age} days ago</span>{/if}
 						</span>
+						{#if d.notes}<span class="note">📝 {d.notes}</span>{/if}
 					</div>
 					<strong class="num amount">{money(d.balance_cents ?? 0)}</strong>
 				</div>
@@ -199,6 +200,12 @@
 	.pill.bad {
 		color: var(--bad);
 		background: color-mix(in srgb, var(--bad) 12%, transparent);
+	}
+
+	.note {
+		font-size: 0.8rem;
+		color: var(--muted);
+		white-space: pre-wrap;
 	}
 
 	.amount {

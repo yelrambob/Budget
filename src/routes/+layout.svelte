@@ -23,8 +23,8 @@
 		{ href: '/bills', label: 'Bills', icon: '🧾' },
 		{ href: '/income', label: 'Income', icon: '💵' },
 		{ href: '/debts', label: 'Debts', icon: '💳' },
-		{ href: '/bank', label: 'Bank', icon: '🏦' },
-		{ href: '/categories', label: 'Categories', icon: '🏷️' }
+		{ href: '/accounts', label: 'Accounts', icon: '🏦' },
+		{ href: '/activity', label: 'Activity', icon: '🧮' }
 	];
 
 	const isActive = (href: string) =>
@@ -39,12 +39,15 @@
 				<a href={l.href} class:active={isActive(l.href)}>{l.label}</a>
 			{/each}
 		</nav>
-		{#if data.canQuit && !stopped}
+		{#if !stopped}
 			<div class="tools">
-				{#if data.phone}
+				<a class="tool" href="/settings" title="Settings and reminders" aria-label="Settings">⚙️</a>
+				{#if data.canQuit && data.phone}
 					<button class="tool" onclick={() => (showPhone = true)} title="Open Budget on your phone">📱 Phone</button>
 				{/if}
-				<button class="tool quit" onclick={quit} title="Stop Budget">⏻ Quit</button>
+				{#if data.canQuit}
+					<button class="tool quit" onclick={quit} title="Stop Budget">⏻ Quit</button>
+				{/if}
 			</div>
 		{/if}
 	</div>
@@ -108,6 +111,7 @@
 	}
 
 	.tool {
+		text-decoration: none;
 		font: inherit;
 		font-size: 0.85rem;
 		font-weight: 600;
@@ -173,6 +177,7 @@
 	}
 
 	.tool {
+		text-decoration: none;
 		font: inherit;
 		font-size: 0.85rem;
 		font-weight: 600;
