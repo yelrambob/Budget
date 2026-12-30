@@ -67,7 +67,15 @@ def put(name, content):
     with tempfile.NamedTemporaryFile() as f:
         f.write(content)
         f.flush()
-        adb('push', f.name, f'/sdcard/Download/{name}')
+        os.chmod(f.name, 0o644)
+        for attempt in range(20):  # shared storage can take a moment to be ready after boot
+            try:
+                adb('push', f.name, f'/sdcard/Download/{name}')
+                break
+            except RuntimeError:
+                if attempt == 19:
+                    raise
+                time.sleep(2)
     adb('shell', 'am', 'broadcast', '-a', 'android.intent.action.MEDIA_SCANNER_SCAN_FILE',
         '-d', f'file:///sdcard/Download/{name}')
 
