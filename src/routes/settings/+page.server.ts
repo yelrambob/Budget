@@ -1,8 +1,15 @@
 import { fail } from '@sveltejs/kit';
 import type { Actions, PageServerLoad } from './$types';
+import { canBackup } from '$lib/server/quit';
 import { reminderSettings, reminderText, saveReminderSettings, sendReminder } from '$lib/server/reminders';
 
-export const load: PageServerLoad = () => ({ reminder: reminderSettings(), preview: reminderText() });
+export const load: PageServerLoad = (event) => ({
+	reminder: reminderSettings(),
+	preview: reminderText(),
+	canBackup: canBackup(event),
+	// The Android app adds this to its browser name, and opens its own menu for budget-app: links.
+	inAndroidApp: event.request.headers.get('user-agent')?.includes('BudgetAndroid') ?? false
+});
 
 function read(f: FormData) {
 	const topic = String(f.get('topic') ?? '').trim();

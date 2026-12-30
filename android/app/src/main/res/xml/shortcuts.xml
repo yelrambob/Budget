@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="options"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/options">
+        <intent
+            android:action="com.yelrambob.budget.OPTIONS"
+            android:targetClass="com.yelrambob.budget.MainActivity"
+            android:targetPackage="com.yelrambob.budget" />
+    </shortcut>
+</shortcuts>

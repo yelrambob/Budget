@@ -15,3 +15,13 @@ export function canQuit(event: Pick<RequestEvent, 'getClientAddress'>) {
 	}
 	return addr === '127.0.0.1' || addr === '::1' || addr === '::ffff:127.0.0.1';
 }
+
+/**
+ * Who may download the whole database. It includes the bank link, so other devices on the Wi-Fi
+ * can't. On the Android app, every request already comes from the app itself. Checking the host
+ * name stops a website from reaching this through a domain it points at this computer.
+ */
+export function canBackup(event: Pick<RequestEvent, 'getClientAddress' | 'url'>) {
+	if (process.env.BUDGET_ANDROID === '1') return true;
+	return canQuit(event) && ['localhost', '127.0.0.1', '[::1]'].includes(event.url.hostname);
+}

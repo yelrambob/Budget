@@ -16,6 +16,29 @@
 
 <h1>Settings</h1>
 
+{#if data.inAndroidApp}
+	<section class="card stack">
+		<h2>This phone</h2>
+		<p>
+			Load a <code>budget.db</code> from your computer, save a copy, or choose whether this app keeps its data on the
+			phone or connects to your server.
+		</p>
+		<div class="row"><a class="btn primary" href="budget-app://options" data-sveltekit-reload>Phone app options</a></div>
+	</section>
+{:else if data.canBackup}
+	<section class="card stack">
+		<h2>Copy your data</h2>
+		<p>
+			Saves everything in one file, <code>budget.db</code>. Use it as a backup, or send it to your phone and load it in
+			the Budget Android app.
+		</p>
+		<p class="muted small-text">
+			Keep this file private: it has your whole budget, and your bank link if you set one up.
+		</p>
+		<div class="row"><a class="btn" href="/api/backup" download="budget.db">Save a copy</a></div>
+	</section>
+{/if}
+
 <section class="card stack">
 	<h2>Weekly reminder on your phone</h2>
 	<p>
@@ -78,6 +101,10 @@
 </section>
 
 <style>
+	section + section {
+		margin-top: 1rem;
+	}
+
 	h1 {
 		margin-top: 0;
 	}

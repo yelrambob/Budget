@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Same colors as src/app.css -->
+<resources>
+    <color name="surface">#FFFFFF</color>
+    <color name="text">#0F172A</color>
+    <color name="muted">#64748B</color>
+    <color name="accent">#0F766E</color>
+    <color name="brand">#0F766E</color>
+</resources>

@@ -2,6 +2,7 @@ name: Release
 
 # Builds the double-click Budget app and attaches it to a GitHub Release:
 #   - Budget-windows.zip   Budget.exe: double-click, no install needed
+#   - Budget-android.apk   Android app
 #   - budget-<version>.zip portable version for Mac/Linux (needs Node.js 22.13+)
 #
 # To make a release: on GitHub, Releases -> "Draft a new release" -> create a new tag
@@ -62,6 +63,10 @@ jobs:
           Your browser opens on the app; your data is kept in the Budget folder in your user folder.
           (Windows may say it "protected your PC" the first time: click **More info → Run anyway**.)
 
+          ### Android
+          On your phone, download **Budget-android.apk** and open it to install. Android asks you to allow installing from your browser the first time.
+          The app can keep your budget on the phone (you can load budget.db from your computer) or connect to your own server.
+
           ### Mac / Linux
           Download **budget-$VERSION.zip**, unzip it, and follow README.txt (needs Node.js 22.13+ from nodejs.org).
           NOTES
@@ -118,3 +123,22 @@ jobs:
       - env:
           GH_TOKEN: ${{ github.token }}
         run: gh release upload "${{ needs.release.outputs.tag }}" "dist/budget-${{ needs.release.outputs.version }}.zip" --clobber
+
+  android:
+    needs: release
+    uses: ./.github/workflows/android.yml
+    with:
+      version: ${{ needs.release.outputs.version }}
+    secrets: inherit
+
+  android-upload:
+    needs: [release, android]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: Budget-android
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: gh release upload "${{ needs.release.outputs.tag }}" Budget-android.apk --clobber
