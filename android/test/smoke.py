@@ -58,6 +58,18 @@ def launch(action='android.intent.action.MAIN'):
     adb('shell', 'am', 'start', '-W', '-a', action, '-n', f'{APP}/.MainActivity')
 
 
+def pick(name):
+    """From the options menu, load a file with Android's file picker."""
+    tap('Load budget.db')
+    tap('(?i)pick a file')
+    wait_for('Show roots')  # Budget's own Settings page also says "budget.db", so be sure the picker is open
+    tap(f'^{re.escape(name)}$')
+
+
+def server_pid():
+    return adb('shell', 'pidof', f'{APP}:node', check=False).decode().strip()
+
+
 def step(text):
     print('==', text, flush=True)
 
@@ -144,10 +156,17 @@ def main(apk):
         screenshot('3-options')
 
         step('Load budget.db from the computer')
-        tap('Load budget.db')
-        tap('(?i)pick a file')
-        tap(r'^budget\.db$')
+        pick('budget.db')
         wait_for('Rent from PC', 90)
+        for _ in range(2):  # stopping and restarting the server has to work every time
+            old = server_pid()
+            launch(f'{APP}.OPTIONS')
+            pick('budget.db')
+            end = time.time() + 60
+            while server_pid() in ('', old):
+                assert time.time() < end, 'The server was not restarted to load the file'
+                time.sleep(0.5)
+            wait_for('Rent from PC', 90)
         time.sleep(1)
         screenshot('4-loaded')
 
@@ -157,16 +176,14 @@ def main(apk):
         wait_for('Rent from PC', 90)
 
         step('Restarts after Android stops the server')
-        adb('shell', 'kill', '-9', adb('shell', 'pidof', f'{APP}:node').decode().strip())
+        adb('shell', 'kill', '-9', server_pid())
         time.sleep(2)
         wait_for('Rent from PC', 90)
 
         step('Refuse a file that is not a budget')
         put('other.db', b'hello')
         launch(f'{APP}.OPTIONS')
-        tap('Load budget.db')
-        tap('(?i)pick a file')
-        tap(r'^other\.db$')
+        pick('other.db')
         wait_for("can't be used")
         tap('^OK$')
         wait_for('Rent from PC')
@@ -210,8 +227,10 @@ def main(apk):
         print('All good.')
     except BaseException:
         screenshot('failed')
-        with open(os.path.join(OUT, 'logcat.txt'), 'wb') as f:
-            f.write(adb('logcat', '-d', '-t', '3000', check=False))
+        log = adb('logcat', '-d', '-t', '5000', check=False).decode('utf8', 'replace')
+        with open(os.path.join(OUT, 'logcat.txt'), 'w') as f:
+            f.write(log)
+        print('\n'.join([line for line in log.splitlines() if 'budget' in line.lower()][-80:]))
         for name in ('node.log', 'error.txt'):
             print(name, adb('shell', 'cat', f'/data/data/{APP}/files/budget/{name}', check=False).decode())
         raise
