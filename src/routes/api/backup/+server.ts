@@ -1,10 +1,9 @@
 import { error } from '@sveltejs/kit';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { RequestHandler } from './$types';
 import { canBackup } from '$lib/server/quit';
-import { db } from '$lib/server/db';
+import { dataDir, db } from '$lib/server/db';
 
 /**
  * A complete copy of the database, safe to take while Budget is running. (Copying budget.db by
@@ -12,7 +11,8 @@ import { db } from '$lib/server/db';
  */
 export const GET: RequestHandler = (event) => {
 	if (!canBackup(event)) error(403, 'A copy can only be saved on the computer running Budget.');
-	const dir = mkdtempSync(join(tmpdir(), 'budget-'));
+	// In the data folder because Android apps have no shared temporary folder.
+	const dir = mkdtempSync(join(dataDir, 'backup-'));
 	try {
 		const file = join(dir, 'budget.db');
 		db.prepare('VACUUM INTO ?').run(file);

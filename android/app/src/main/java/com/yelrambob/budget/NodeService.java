@@ -118,7 +118,6 @@ public class NodeService extends Service {
 
             Os.setenv("TZ", TimeZone.getDefault().getID(), true);
             Os.setenv("HOME", dir.getPath(), true);
-            Os.setenv("TMPDIR", getCacheDir().getPath(), true);
             System.loadLibrary("node");
             System.loadLibrary("budget");
             runNode(new String[]{"node", new File(server, "main.mjs").getPath(), dir.getPath()},
