@@ -1,0 +1,82 @@
+name: Android
+
+# Builds the Android app and tries it out in an emulator. The Release workflow uses this too,
+# and attaches the result to the release.
+on:
+  push:
+    branches: [main, 'claude/**']
+  workflow_dispatch:
+  workflow_call:
+    inputs:
+      version:
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 8.11.1
+      - run: npm ci
+      - if: inputs.version
+        env:
+          VERSION: ${{ inputs.version }}
+        run: npm pkg set version="$VERSION"
+      - run: npm run android:server
+      - run: ./android/fetch-node.sh
+      - name: Build the app
+        env:
+          VERSION: ${{ inputs.version || '0.0.1' }}
+          # Only releases need the real key.
+          KEYSTORE_BASE64: ${{ inputs.version && secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ inputs.version && secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          if [[ -n "$KEYSTORE_BASE64" ]]; then
+            export ANDROID_KEYSTORE="$RUNNER_TEMP/release.p12"
+            base64 -d <<< "$KEYSTORE_BASE64" > "$ANDROID_KEYSTORE"
+          elif [[ "$VERSION" != 0.0.1 ]]; then
+            echo "::warning::No ANDROID_KEYSTORE_BASE64 secret, so this APK is signed with a one-time key and can't be installed over an older one. See 'Android signing key' in the README."
+          fi
+          gradle -p android assembleRelease -PappVersion="$VERSION"
+          cp android/app/build/outputs/apk/release/app-release.apk Budget-android.apk
+          ls -lh Budget-android.apk
+
+      - name: Allow the emulator to use KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Try it in an emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          script: python3 android/test/smoke.py Budget-android.apk
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-test-screens
+          path: android/test/out
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Budget-android
+          path: Budget-android.apk
+          if-no-files-found: error

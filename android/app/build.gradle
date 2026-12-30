@@ -1,0 +1,45 @@
+plugins { id 'com.android.application' }
+
+// -PappVersion=1.2.3 (the release workflow passes the release's version)
+def appVersion = findProperty('appVersion') ?: '0.0.1'
+def (major, minor, patch) = appVersion.tokenize('.')*.toInteger()
+
+android {
+    namespace 'com.yelrambob.budget'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId 'com.yelrambob.budget'
+        minSdk 26
+        targetSdk 35
+        versionName appVersion
+        versionCode major * 1000000 + minor * 1000 + patch
+        ndk { abiFilters 'arm64-v8a', 'x86_64' }
+        externalNativeBuild { cmake { arguments '-DANDROID_STL=c++_shared' } }
+    }
+
+    externalNativeBuild { cmake { path 'src/main/cpp/CMakeLists.txt' } }
+    // Compress libnode.so inside the APK: a much smaller download.
+    packaging { jniLibs { useLegacyPackaging true } }
+
+    signingConfigs {
+        // The key is never kept in the repository: see "Android signing key" in the README.
+        release {
+            def keystore = System.getenv('ANDROID_KEYSTORE')
+            if (keystore) {
+                storeFile file(keystore)
+                storeType 'pkcs12'
+                storePassword System.getenv('ANDROID_KEYSTORE_PASSWORD')
+                keyAlias 'budget'
+                keyPassword System.getenv('ANDROID_KEYSTORE_PASSWORD')
+            }
+        }
+    }
+    buildTypes {
+        release { signingConfig System.getenv('ANDROID_KEYSTORE') ? signingConfigs.release : signingConfigs.debug }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}

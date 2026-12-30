@@ -28,6 +28,27 @@ A personal budget app for tracking bills (rent, credit cards, streaming, utiliti
 
 **Mac / Linux:** download `budget-x.y.z.zip`, unzip it, and run `./start-mac-linux.sh`. This version needs [Node.js](https://nodejs.org) 22.13 or newer. Its data is saved in the `data` folder next to the script.
 
+## Android app
+
+On your phone, download **Budget-android.apk** from the [Releases page](https://github.com/yelrambob/Budget/releases) and open it. The first time, Android asks you to allow installing apps from your browser. It needs Android 8 or newer on a 64-bit phone.
+
+When it first opens, pick one:
+
+- **On this phone**: Budget runs entirely on the phone, with no computer or server. Start fresh, or load a `budget.db` from your computer.
+- **Connect to my server**: shows the Budget running on your home server (see below) or computer. Enter its address, such as `192.168.1.20:3000`, or its Tailscale name.
+
+You can switch later: **⚙️ Settings → Phone app options**, or press and hold the app's icon.
+
+**Moving your data from a computer to the phone**
+
+1. On the computer running Budget, open **⚙️ Settings → Save a copy**. This gives you `budget.db` with everything in it. (With an older version that has no such button, click **⏻ Quit** first, then copy `budget.db` from the `Budget` folder in your user folder. Copying it while Budget is running can miss recent changes.)
+2. Get the file onto the phone: USB cable, a cloud drive, or email to yourself. It contains your whole budget, and your bank link if you set one up, so delete any extra copies afterward.
+3. In the app, choose **Load budget.db from my computer** and pick the file.
+
+The phone's copy is separate from the computer's: changes on one don't show up on the other. For one shared budget, use a server. To move data back, use **Save a copy of my data** in the phone app options.
+
+**Updating:** if you set up a signing key (see [Android signing key](#android-signing-key)), install the newer APK over the old one and your data stays. Without one, Android refuses the update: use **Save a copy of my data** first, uninstall the old app (this erases its data), install the new one, and load the copy.
+
 ## Run from source (for development)
 
 You need **Node.js 22.13 or newer** (https://nodejs.org, the LTS download).
@@ -59,6 +80,8 @@ To update after pulling new code:
 git pull && docker compose up -d --build
 ```
 
+To start with the data you already have, put your `budget.db` in that `data` folder before the first start.
+
 ### Reach it from anywhere with Tailscale
 
 1. Install Tailscale on the server (https://tailscale.com/download) and sign in.
@@ -73,10 +96,25 @@ All your data is the single file `data/budget.db`. Back it up by copying that fi
 
 ## Making a release
 
-On GitHub, go to **Releases → Draft a new release**, create a new tag such as `v0.3.0`, and click **Publish**. The *Release* GitHub Action builds `Budget.exe` on Windows with that version, test-launches it, and a few minutes later attaches `Budget-windows.zip` and the portable `budget-<version>.zip` to your release. Pushing a `v*` tag does the same thing.
+On GitHub, go to **Releases → Draft a new release**, create a new tag such as `v0.3.0`, and click **Publish**. The *Release* GitHub Action builds `Budget.exe` on Windows with that version, test-launches it, and a few minutes later attaches `Budget-windows.zip` and the portable `budget-<version>.zip` to your release. It also builds the Android app, tries it in an emulator, and attaches `Budget-android.apk`. Pushing a `v*` tag does the same thing.
 
 To build locally: `npm run exe` builds the single-file app for your OS in `dist/`, and `./scripts/package-release.sh` builds the portable zip.
+
+### Android signing key
+
+Android only installs an update that is signed with the same key as the installed app. Set up a key once, before you install the app, so later versions can update it. On a computer with Java (Git Bash on Windows works):
+
+```bash
+keytool -genkeypair -keystore budget-key.p12 -storetype PKCS12 -alias budget -keyalg RSA -keysize 3072 -validity 20000 -dname "CN=Budget"
+base64 -w0 budget-key.p12 > budget-key.txt
+```
+
+On GitHub, go to **Settings → Secrets and variables → Actions** and add two secrets: `ANDROID_KEYSTORE_BASE64` (everything in `budget-key.txt`) and `ANDROID_KEYSTORE_PASSWORD` (the password you chose). Then delete `budget-key.txt`, and keep `budget-key.p12` and its password somewhere safe. Never commit them.
+
+Without these secrets the release still builds, signed with a one-time key.
 
 ## Tech
 
 SvelteKit + Node's built-in SQLite (`node:sqlite`), with no external database or native modules. Money is stored as integer cents.
+
+The Android app (`android/`) is a WebView plus the same server, run by [Node.js for Mobile](https://github.com/nodejs-mobile/nodejs-mobile) with SQLite compiled to WebAssembly. To build it you need the Android SDK and NDK: `npm run android:server && ./android/fetch-node.sh && gradle -p android assembleRelease`.

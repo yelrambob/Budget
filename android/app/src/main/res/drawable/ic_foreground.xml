@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The card from static/icon.svg, centered in the adaptive icon's larger canvas -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="768"
+    android:viewportHeight="768">
+    <group android:translateX="128" android:translateY="128">
+        <path android:fillColor="#FFFFFF" android:pathData="M148,150h216a36,36 0,0 1,36 36v140a36,36 0,0 1,-36 36h-216a36,36 0,0 1,-36 -36v-140a36,36 0,0 1,36 -36z" />
+        <path android:fillColor="#99F6E4" android:pathData="M112,196h288v44h-288z" />
+        <path android:fillColor="#0F766E" android:pathData="M162,288h68a14,14 0,0 1,0 28h-68a14,14 0,0 1,0 -28z" />
+        <path android:fillColor="#0F766E" android:pathData="M354,280a22,22 0,1 1,0 44a22,22 0,1 1,0 -44z" />
+    </group>
+</vector>
