@@ -62,6 +62,16 @@ def step(text):
     print('==', text, flush=True)
 
 
+def put(name, content):
+    """Put a file in the phone's Download folder, and have Android notice it so the file picker lists it."""
+    with tempfile.NamedTemporaryFile() as f:
+        f.write(content)
+        f.flush()
+        adb('push', f.name, f'/sdcard/Download/{name}')
+    adb('shell', 'am', 'broadcast', '-a', 'android.intent.action.MEDIA_SCANNER_SCAN_FILE',
+        '-d', f'file:///sdcard/Download/{name}')
+
+
 def start_server(data):
     env = {**os.environ, 'DATA_DIR': data, 'PORT': '3000'}
     p = subprocess.Popen(['node', os.path.join(ROOT, 'build')], env=env)
@@ -92,7 +102,8 @@ def main(apk):
         db.close()
         with open(os.path.join(data, 'budget.db'), 'rb') as f:
             assert f.read(20)[18] == 2, 'the test file should be in WAL mode'
-        adb('push', os.path.join(data, 'budget.db'), '/sdcard/Download/budget.db')
+            f.seek(0)
+            put('budget.db', f.read())
         add_bill('Only on server')
 
         adb('install', '-r', apk)
@@ -143,7 +154,7 @@ def main(apk):
         wait_for('Rent from PC', 90)
 
         step('Refuse a file that is not a budget')
-        adb('shell', 'echo hello > /sdcard/Download/other.db')
+        put('other.db', b'hello')
         launch(f'{APP}.OPTIONS')
         tap('Load budget.db')
         tap('(?i)pick a file')
